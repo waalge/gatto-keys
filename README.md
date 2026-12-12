@@ -34,32 +34,3 @@ branch. A successful check job on that push is required before deployment; the
 deploy job is skipped for pull requests, non-default branches, and repositories
 without Pages enabled. Use the HTTPS URL shown in **Settings → Pages**, typically
 `https://OWNER.github.io/REPO/` for a project site.
-
-## Test on Android Chrome
-
-Open the HTTPS site directly in Chrome on the Moto G54. For private testing
-without publishing, use a trusted HTTPS static server, or run the local preview
-above and, with USB debugging and `adb` set up, run
-`adb reverse tcp:8080 tcp:8080` and open `http://127.0.0.1:8080/` on the phone.
-Chrome treats loopback as a secure context; an ordinary HTTP LAN address
-does not qualify.
-
-1. Turn on Bluetooth, allow Chrome to scan if prompted, and disconnect any
-   other BLE app from the reference receiver. Gatto Keys opens disconnected
-   on **Device & Settings**. Tap **Connect** and select the receiver. If it
-   advertises without the configured service UUID, enable **Show all devices**
-   and retry. The **Keyboard** tab opens after a successful connection.
-2. With defaults, tap `Shift`, `h`, `i`, `Space`, `x`, `Backspace`, `Enter`,
-   `Shift`, `o`, `k`. The OLED should update with each tap and end with `Hi `
-   on the first line and `Ok` on the second.
-3. In **Device & Settings → Key payloads**, select **Enter**, choose **Hex bytes**,
-   enter `0D 0A`, and tap **Save key**. Reload, confirm the override is still
-   there, reconnect, and verify that a tap on Enter moves down one line.
-   Disconnect and reconnect again; pending keystrokes should not replay.
-
-The prefilled UUIDs come from the reference receiver profile in the proposal.
-For a different device, find its service UUID and writable characteristic
-UUID in its documentation or a BLE inspector. Enter both under
-**Device & Settings → Bluetooth target**. If your device documentation lists a
-16-bit Bluetooth SIG UUID such as `180f`, expand it to the full form
-`0000180f-0000-1000-8000-00805f9b34fb`.
