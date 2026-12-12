@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <title>Gatto Keys</title>
+  <link rel="icon" href="./blue-cat-piano.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div>
+        <p class="eyebrow">Bluetooth keyboard</p>
+        <h1>Gatto Keys</h1>
+        <p>Tap a key. Send it straight to your BLE device.</p>
+      </div>
+      <img src="./blue-cat-piano.svg" width="144" height="104" alt="A blue cat playing an upright piano">
+    </header>
+
+    <div class="toolbar">
+      <div id="tabs" class="tabs" role="tablist" aria-label="Gatto Keys views">
+        <button type="button" id="device-tab" role="tab" aria-selected="true" aria-controls="device-panel">Device &amp; Settings</button>
+        <button type="button" id="keyboard-tab" role="tab" aria-selected="false" aria-controls="keyboard-panel" tabindex="-1">Keyboard</button>
+      </div>
+      <a href="./help.html">Help</a>
+    </div>
+    <div class="readout">
+      <span id="indicator" aria-hidden="true"></span>
+      <p id="status" role="status">Disconnected. No device is connected.</p>
+    </div>
+    <noscript><p>Enable JavaScript to use the Bluetooth keyboard.</p></noscript>
+
+    <section id="keyboard-panel" class="instrument" role="tabpanel" aria-labelledby="keyboard-tab" tabindex="0" hidden>
+      <div id="keyboard-setup">
+        <p>Connect a BLE device to enable the keys.</p>
+        <button type="button" id="goto-device">Go to Device &amp; Settings</button>
+      </div>
+      <fieldset id="keyboard" aria-label="US QWERTY keyboard" disabled></fieldset>
+    </section>
+
+    <section id="device-panel" class="instrument settings" role="tabpanel" aria-labelledby="device-tab" tabindex="0">
+      <div class="connection-controls">
+        <h2>Connection</h2>
+        <button type="button" id="connect" class="primary" disabled>Connect</button>
+        <label class="show-all"><input type="checkbox" id="show-all"> Show all devices</label>
+      </div>
+      <fieldset id="settings-fields" class="settings-fields">
+        <form id="target-form" autocomplete="off">
+          <h2>Bluetooth target</h2>
+          <p id="uuid-help">The defaults are for the Gatto Keys reference receiver. For another device, get the service UUID and the UUID of its writable characteristic from the device documentation or a BLE inspector. These identify what to write to, not the device name or address.</p>
+          <label for="service">Service UUID</label>
+          <input id="service" type="text" spellcheck="false" autocapitalize="none" aria-describedby="uuid-help" required>
+          <label for="characteristic">Characteristic UUID</label>
+          <input id="characteristic" type="text" spellcheck="false" autocapitalize="none" aria-describedby="uuid-help" required>
+          <button type="submit">Save target</button>
+        </form>
+        <form id="key-form" autocomplete="off">
+          <h2>Key payloads</h2>
+          <p id="payload-help">Use 1–20 printable ASCII characters or space-separated hex bytes. Try <code>0D 0A</code> for Enter or <code>7F</code> for Backspace.</p>
+          <div class="key-settings">
+            <div>
+              <label for="mapping">Key</label>
+              <select id="mapping"></select>
+            </div>
+            <div>
+              <label for="format">Format</label>
+              <select id="format">
+                <option value="ascii">Printable ASCII</option>
+                <option value="hex">Hex bytes</option>
+              </select>
+            </div>
+          </div>
+          <label for="payload">Override payload</label>
+          <input id="payload" type="text" spellcheck="false" autocapitalize="none" aria-describedby="payload-help" required>
+          <button type="submit">Save key</button>
+          <button type="button" id="restore-key">Use default for key</button>
+        </form>
+        <button type="button" id="reset">Reset to defaults</button>
+      </fieldset>
+      <p id="settings-status" role="status"></p>
+      <p class="storage-note">Settings stay in this browser. Key taps are never saved.</p>
+    </section>
+  </main>
+</body>
+</html>

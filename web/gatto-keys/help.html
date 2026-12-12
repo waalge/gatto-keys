@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; base-uri 'none'; object-src 'none'">
+  <title>Help · Gatto Keys</title>
+  <link rel="icon" href="./blue-cat-piano.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="shell help">
+    <a href="./">← Back to Gatto Keys</a>
+    <h1>Help</h1>
+    <h2>Connect and play</h2>
+    <p>Open the HTTPS page in Android Chrome and turn on Bluetooth. Gatto Keys starts disconnected on <strong>Device &amp; Settings</strong>. Tap <strong>Connect</strong> and choose your device. Once connected, the <strong>Keyboard</strong> tab opens. Each tap sends immediately; Shift changes the next accepted key tap.</p>
+    <p>This is a BLE data sender, not a system keyboard or a list of paired devices. The peripheral must offer a writable GATT characteristic that supports write with response. You don’t need to pair from Android Settings first.</p>
+    <h2>Use a different receiver</h2>
+    <p>The default ASCII text profile is for the Gatto Keys reference receiver. For another device, check its documentation or inspect its GATT services with a BLE app. Copy the service UUID and the UUID of the characteristic that supports write with response, not the device name or address. Paste them under <strong>Device &amp; Settings → Bluetooth target</strong>, save, and connect. If the device advertises but doesn’t advertise its service UUID, check <strong>Show all devices</strong> before tapping Connect.</p>
+    <p>To change a key, select it under <strong>Key payloads</strong>, choose a format, then enter and save its override. For example, choose Hex bytes and enter <code>0D 0A</code> for Enter (CR + LF) or <code>7F</code> for Backspace (DEL). Shifted letters and symbols have separate overrides.</p>
+    <h2>If no devices appear</h2>
+    <p>Use a browser with Web Bluetooth support, such as Android Chrome. Check Chrome’s Bluetooth or Nearby Devices permission, make sure Bluetooth is on, move closer, and check that the device is advertising. Disconnect it from any other BLE app first.</p>
+    <h2>Where the bytes go</h2>
+    <p>HTTPS lets Chrome use Bluetooth. A plain HTTP LAN address isn’t a secure context. The host serves the page but doesn’t relay keystrokes: your phone sends the bytes directly over BLE. HTTPS doesn’t encrypt that Bluetooth link; pairing and link encryption depend on your peripheral.</p>
+  </main>
+</body>
+</html>
