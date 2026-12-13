@@ -86,7 +86,7 @@ test('titled tabs start with the shared panel header; Keyboard stays title-free'
   assert.match(index, /<section id="keyboard-panel"[^>]*>\s*<div id="key-ticker"[\s\S]*?<\/div>\s*<\/div>\s*<fieldset id="keyboard-navigation"[^>]*><\/fieldset>\s*<fieldset id="keyboard"[^>]*>/);
 });
 
-test('Appearance owns theme and ticker; Keyboard settings owns layout and the hex table', async () => {
+test('Appearance owns theme, ticker, and updates; Keyboard settings owns layout and the hex table', async () => {
   const index = await readFile(new URL('../web/gatto-keys/index.html', import.meta.url), 'utf8');
   const appearance = index.match(/<section id="appearance-panel"[^>]*>[\s\S]*?<\/section>/)[0];
   const settings = index.match(/<section id="settings-panel"[^>]*>[\s\S]*?(?=<section id="help-panel")/)[0];
@@ -94,14 +94,22 @@ test('Appearance owns theme and ticker; Keyboard settings owns layout and the he
     assert.ok(appearance.includes(`id="${id}"`));
     assert.ok(!settings.includes(`id="${id}"`));
   }
+  assert.doesNotMatch(appearance, /id="reset"/);
   assert.match(settings, /<select id="layout"/);
-  assert.match(settings, /<section id="app-update"[^>]*\bhidden\b[^>]*>[\s\S]*?<button type="button" id="check-update">Check for updates<\/button>\s*<span id="update-status" role="status">/);
-  assert.match(settings, /<a href="#app-update-help">Status help<\/a>/);
+  assert.match(appearance, /<section id="app-update"[^>]*\bhidden\b[^>]*>[\s\S]*?<button type="button" id="check-update">Check for updates<\/button>\s*<span id="update-status" role="status">/);
+  assert.match(appearance, /<a href="#app-update-help">Status help<\/a>/);
+  assert.doesNotMatch(settings, /id="app-update"/);
   assert.match(index, /<h2 id="app-update-help" tabindex="-1">App update statuses<\/h2>/);
   assert.match(settings, /<button[^>]*\bid="reset-mappings"[^>]*>Reset<\/button>/);
   assert.match(settings, /<details class="mapping-help">\s*<summary>Mapping help<\/summary>/);
   assert.match(settings, /<th scope="col" aria-sort="ascending">Hex bytes/);
   assert.match(settings, /<tbody id="mapping-rows"/);
+});
+
+test('the connection readout links to status explanations in Help', async () => {
+  const index = await readFile(new URL('../web/gatto-keys/index.html', import.meta.url), 'utf8');
+  assert.match(index, /<p id="status" role="status"><a id="connection-status-link" href="#connection-status-help"[^>]*>Disconnected<\/a>/);
+  assert.match(index, /<h2 id="connection-status-help" tabindex="-1">Connection statuses<\/h2>/);
 });
 
 test('the send form offers four input encodings and a Base32 variant selector', async () => {

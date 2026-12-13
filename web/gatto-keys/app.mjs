@@ -41,9 +41,9 @@ const connect = byId('connect');
 const deviceChoice = byId('device-choice');
 const deviceSelect = byId('device-select');
 const showAll = byId('show-all');
-const status = byId('status');
+const status = byId('connection-status-link');
 const supportHeading = byId('supported-devices');
-const helpTopics = [supportHeading, byId('app-update-help')];
+const helpTopics = [supportHeading, byId('connection-status-help'), byId('app-update-help')];
 const keyboardNavigation = byId('keyboard-navigation');
 const typingRows = byId('typing-rows');
 const typingBottom = byId('typing-bottom');
@@ -75,10 +75,9 @@ const logList = byId('event-log');
 const log = createEventLog();
 const storageKey = 'gatto-keys.profile.v1';
 const recentKey = 'gatto-keys.recent-device.v1';
-const unsupported = window.isSecureContext && !navigator.bluetooth;
 const unavailable = !window.isSecureContext
-  ? 'Bluetooth needs HTTPS.'
-  : unsupported ? '[Not Supported]' : '';
+  ? 'HTTPS required'
+  : !navigator.bluetooth ? 'Bluetooth unsupported' : '';
 
 let profile = defaults;
 let session;
@@ -252,7 +251,7 @@ textForm.addEventListener('submit', event => {
     textStatus.textContent = 'Queue full. Nothing sent.';
   } else if (session === current && queueFull) {
     queueFull = false;
-    status.textContent = connectedMessage(current);
+    status.textContent = 'Connected';
   }
   renderText();
 });
@@ -430,10 +429,10 @@ function createKeyButton({ key, fn }) {
     if (!accepted) {
       markPress?.('unsent');
       queueFull = true;
-      status.textContent = 'Write queue full. That tap was not sent; wait and try again.';
+      status.textContent = 'Queue full';
     } else {
       consumeModifiers();
-      if (queueFull) status.textContent = connectedMessage(current);
+      if (queueFull) status.textContent = 'Connected';
       queueFull = false;
     }
   });
@@ -517,22 +516,10 @@ async function loadRecent(saved) {
   }
 }
 
-function connectedMessage(current) {
-  return `Connected to ${current.device.name || 'BLE device'}.`;
-}
-
 function renderConnection(message, failed = false) {
   const connected = Boolean(session?.queue);
   const connecting = Boolean(session) && !connected;
-  if (unsupported) {
-    const link = document.createElement('a');
-    link.href = `#${supportHeading.id}`;
-    link.textContent = message;
-    link.title = supportHeading.textContent;
-    status.replaceChildren(link);
-  } else {
-    status.textContent = message;
-  }
+  status.textContent = message;
   const connectLabel = connected ? 'Disconnect Bluetooth' : connecting ? 'Connecting via Bluetooth' : 'Connect via Bluetooth';
   const state = connected ? 'connected' : connecting ? 'pending'
     : unavailable || failed ? 'unavailable' : 'disconnected';
@@ -564,7 +551,7 @@ function endSession(current, message, reason) {
 
 connect.addEventListener('click', async () => {
   if (session?.queue) {
-    endSession(session, 'Disconnected. Pending sends cleared.', 'user-disconnect');
+    endSession(session, 'Disconnected', 'user-disconnect');
     return;
   }
   if (session || unavailable) return;
@@ -583,16 +570,14 @@ connect.addEventListener('click', async () => {
   } catch (error) {
     const noSelection = error.name === 'NotFoundError';
     record(noSelection ? 'picker.no_selection' : 'picker.failed', { session: current.id, error: error.name });
-    const message = noSelection
-      ? 'No device selected.'
-      : `Could not open the device chooser: ${error.message}`;
+    const message = noSelection ? 'No device selected' : 'Picker failed';
     endSession(current, message, noSelection ? 'no-selection' : 'picker-error');
     return;
   }
 
   if (!useRecent) record('picker.selected', { session: current.id });
   current.onDisconnect = () => {
-    endSession(current, 'Device disconnected. Pending sends cleared.', 'device-disconnect');
+    endSession(current, 'Disconnected', 'device-disconnect');
   };
   current.device.addEventListener('gattserverdisconnected', current.onDisconnect);
   renderConnection('Connecting…');
@@ -614,7 +599,7 @@ connect.addEventListener('click', async () => {
         throw error;
       }
     }, error => {
-      endSession(current, `Write failed: ${error.message || 'Bluetooth error'}. Pending sends cleared. Reconnect to continue.`, 'write-failure');
+      endSession(current, 'Write failed', 'write-failure');
     });
     record('connection.ready', { session: current.id });
     showRecent(current.device);
@@ -625,12 +610,12 @@ connect.addEventListener('click', async () => {
       record('device.remember_failed');
       // The last device remains available until this page closes.
     }
-    renderConnection(connectedMessage(current));
+    renderConnection('Connected');
     if (byId('device-tab').getAttribute('aria-selected') === 'true') selectTab(byId('keyboard-tab'), true);
   } catch (error) {
     if (useRecent) deviceSelect.value = 'new';
     record('connection.failed', { session: current.id, error: error.name });
-    endSession(current, `Could not connect: ${error.message}`, 'connection-error');
+    endSession(current, 'Connection failed', 'connection-error');
   }
 });
 
@@ -684,7 +669,7 @@ function applyProfile(next, setting, success, feedback = settingsStatus) {
   profile = next;
   if (targetChanged) {
     showRecent(undefined);
-    if (session) endSession(session, 'Target changed. Reconnect.', 'target-changed');
+    if (session) endSession(session, 'Target changed', 'target-changed');
   }
   try {
     localStorage.setItem(storageKey, JSON.stringify(profile));
@@ -728,24 +713,10 @@ tickerHex.addEventListener('change', () => {
   ticker.clear();
 });
 
-byId('reset').addEventListener('click', () => {
-  if (!window.confirm('Reset all app settings, including custom key mappings and the Bluetooth target?')) return;
-  applyProfile(defaults, 'reset', 'Default settings restored.', appearanceStatus);
-  targetStatus.textContent = '';
-  settingsStatus.textContent = '';
-  showAll.checked = false;
-  showTarget();
-  renderMappings({ resetEditors: true });
-  showLayout();
-  showTickerSetting();
-  showTheme();
-  ticker.clear();
-});
-
 showTarget();
 renderMappings();
 showLayout();
 showTickerSetting();
-renderConnection(unavailable || 'No device connected.');
+renderConnection(unavailable || 'Disconnected');
 showLocation();
 void loadRecent(savedDevice());

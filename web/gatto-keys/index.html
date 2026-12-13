@@ -41,7 +41,7 @@
         </button>
       </div>
       <div class="readout">
-        <p id="status" role="status">No device connected.</p>
+        <p id="status" role="status"><a id="connection-status-link" href="#connection-status-help" title="Connection status help">Disconnected</a></p>
         <span id="indicator" data-state="disconnected" aria-hidden="true"></span>
       </div>
     </div>
@@ -155,14 +155,8 @@
           <label class="ticker-setting"><input type="checkbox" id="ticker-enabled"> Show key ticker</label>
           <label class="ticker-setting"><input type="checkbox" id="ticker-hex"> Always show hex</label>
         </div>
-        <p>Restore all app settings to their defaults.</p>
-        <button type="button" id="reset" aria-label="Reset all app settings" title="Reset all app settings">Reset</button>
       </fieldset>
       <p id="appearance-status" role="status"></p>
-    </section>
-
-    <section id="settings-panel" class="instrument settings" role="tabpanel" aria-labelledby="settings-tab" tabindex="0" hidden>
-      <header class="panel-header"><h1>Keyboard settings</h1></header>
       <section id="app-update" class="settings-group" aria-labelledby="app-update-heading" hidden>
         <h2 id="app-update-heading">App updates</h2>
         <div class="update-controls">
@@ -171,6 +165,10 @@
           <a href="#app-update-help">Status help</a>
         </div>
       </section>
+    </section>
+
+    <section id="settings-panel" class="instrument settings" role="tabpanel" aria-labelledby="settings-tab" tabindex="0" hidden>
+      <header class="panel-header"><h1>Keyboard settings</h1></header>
       <fieldset id="settings-fields" aria-label="Keyboard preferences">
         <section class="settings-group">
           <h2><label for="layout">Layout</label></h2>
@@ -216,9 +214,25 @@
       <p>The receiving device must be a BLE peripheral with a GATT characteristic that accepts writes with response. Gatto Keys doesn’t act as a standard Bluetooth keyboard paired through system settings.</p>
       <h2>Connect and play</h2>
       <p>Open the HTTPS site in Android Chrome and turn on Bluetooth. In <strong>Device</strong>, tap the Bluetooth icon and choose your receiver. No pairing in Android Settings needed. Once connected, the keyboard opens and each tap sends immediately.</p>
+      <h2 id="connection-status-help" tabindex="-1">Connection statuses</h2>
+      <ul>
+        <li><strong>Disconnected</strong> — No active connection. Any pending sends were cleared. Tap the Bluetooth icon to connect.</li>
+        <li><strong>Choose a device…</strong> — Select your receiver in the browser’s picker.</li>
+        <li><strong>Connecting…</strong> — The app is opening the Bluetooth connection and checking the target.</li>
+        <li><strong>Connected</strong> — The receiver is ready for keys and text.</li>
+        <li><strong>No device selected</strong> — The picker closed without a selection. Open it again to try.</li>
+        <li><strong>Picker failed</strong> — Check that Bluetooth is on and the browser has Nearby Devices permission.</li>
+        <li><strong>Connection failed</strong> — Make sure the receiver is nearby and free to connect, and check the target UUIDs.</li>
+        <li><strong>Queue full</strong> — The last tap wasn’t sent. Wait for pending sends, then tap again.</li>
+        <li><strong>Write failed</strong> — A send wasn’t confirmed and pending sends were cleared. Reconnect to continue.</li>
+        <li><strong>Target changed</strong> — Reconnect to use the new Bluetooth UUIDs.</li>
+        <li><strong>HTTPS required</strong> — Open the HTTPS site to use Bluetooth.</li>
+        <li><strong>Bluetooth unsupported</strong> — Use a browser with Web Bluetooth, such as Android Chrome.</li>
+      </ul>
       <h2>Install on your phone</h2>
       <p>In Android Chrome, open the menu and choose <strong>Add to Home screen → Install</strong>. After the first online visit, the app can open offline. Sending keys still requires a Bluetooth connection to your receiver.</p>
       <h2 id="app-update-help" tabindex="-1">App update statuses</h2>
+      <p>In the installed app, go to <strong>Appearance → Check for updates</strong>.</p>
       <ul>
         <li><strong>Checking…</strong> — Looking for and downloading updates.</li>
         <li><strong>Update ready.</strong> — Close all Gatto Keys tabs and windows, then reopen the app.</li>
