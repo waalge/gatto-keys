@@ -13,8 +13,13 @@
   <symbol id="log" viewBox="0 0 24 24">
     <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>
   </symbol>
+  <symbol id="appearance" viewBox="0 0 24 24">
+    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/>
+    <circle cx="12" cy="12" r="2.5"/>
+  </symbol>
   <symbol id="settings" viewBox="0 0 24 24">
-    <path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10M9 4v4m9 2v4m-8 2v4"/>
+    <path d="m10 3-.5 2.5-1.7 1-2.5-.8-2 3.5L5.2 11v2l-1.9 1.8 2 3.5 2.5-.8 1.7 1 .5 2.5h4l.5-2.5 1.7-1 2.5.8 2-3.5-1.9-1.8v-2l1.9-1.8-2-3.5-2.5.8-1.7-1L14 3Z"/>
+    <circle cx="12" cy="12" r="3"/>
   </symbol>
   <symbol id="help" viewBox="0 0 24 24">
     <circle cx="12" cy="12" r="9"/>

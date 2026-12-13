@@ -64,8 +64,9 @@ test('both pages and every site asset resolve under a Pages project path', async
   assert.match(index, /rel="manifest" href="\.\/manifest\.webmanifest"/);
   assert.match(index, /name="viewport"[^>]*\bviewport-fit=cover\b/);
   const labels = [...index.matchAll(/role="tab" aria-label="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(labels, ['Device', 'Keyboard', 'Text', 'Log', 'Settings', 'Help']);
+  assert.deepEqual(labels, ['Device', 'Keyboard', 'Paste', 'Log', 'Appearance', 'Keyboard settings', 'Help']);
   assert.match(index, /id="help-panel"[^>]*aria-labelledby="help-tab"/);
+  assert.match(index, /<h2 id="supported-devices" tabindex="-1">Supported devices and browsers<\/h2>/);
   const guide = index.match(/<ul class="tab-guide"[^>]*>([\s\S]*?)<\/ul>/)[1];
   assert.deepEqual([...guide.matchAll(/<strong>([^<]+)<\/strong>/g)].map(match => match[1]), labels);
   const icons = await readFile(new URL('tab-icons.svg', site), 'utf8');
@@ -75,9 +76,32 @@ test('both pages and every site asset resolve under a Pages project path', async
 
 test('titled tabs start with the shared panel header; Keyboard stays title-free', async () => {
   const index = await readFile(new URL('../web/gatto-keys/index.html', import.meta.url), 'utf8');
-  for (const tab of ['device', 'text', 'log', 'settings', 'help']) {
+  for (const tab of ['device', 'text', 'log', 'appearance', 'settings', 'help']) {
     assert.match(index, new RegExp(`<section id="${tab}-panel"[^>]*>\\s*<header class="panel-header">\\s*<h1>`));
   }
   assert.match(index, /<h1>Device<\/h1>\s*<button[^>]*id="connect"[^>]*>\s*<svg[^>]*>\s*<path class="bluetooth-mark"[^>]*>\s*<g class="bluetooth-waves"/);
-  assert.match(index, /<section id="keyboard-panel"[^>]*>\s*<div id="key-ticker"[\s\S]*?<\/div>\s*<\/div>\s*<fieldset id="keyboard"[^>]*>/);
+  assert.match(index, /<section id="keyboard-panel"[^>]*>\s*<div id="key-ticker"[\s\S]*?<\/div>\s*<\/div>\s*<fieldset id="keyboard-navigation"[^>]*><\/fieldset>\s*<fieldset id="keyboard"[^>]*>/);
+});
+
+test('Appearance owns theme and ticker; Keyboard settings owns layout and the hex table', async () => {
+  const index = await readFile(new URL('../web/gatto-keys/index.html', import.meta.url), 'utf8');
+  const appearance = index.match(/<section id="appearance-panel"[^>]*>[\s\S]*?<\/section>/)[0];
+  const settings = index.match(/<section id="settings-panel"[^>]*>[\s\S]*?(?=<section id="help-panel")/)[0];
+  for (const id of ['theme', 'ticker-enabled', 'ticker-hex']) {
+    assert.ok(appearance.includes(`id="${id}"`));
+    assert.ok(!settings.includes(`id="${id}"`));
+  }
+  assert.match(settings, /<select id="layout"/);
+  assert.match(settings, /<button[^>]*\bid="reset-mappings"[^>]*>Reset<\/button>/);
+  assert.match(settings, /<details class="mapping-help">\s*<summary>Mapping help<\/summary>/);
+  assert.match(settings, /<th scope="col" aria-sort="ascending">Hex bytes/);
+  assert.match(settings, /<tbody id="mapping-rows"/);
+});
+
+test('the send form offers four input encodings and a Base32 variant selector', async () => {
+  const index = await readFile(new URL('../web/gatto-keys/index.html', import.meta.url), 'utf8');
+  const formats = index.match(/<select id="text-encoding"[^>]*>([\s\S]*?)<\/select>/)[1];
+  assert.deepEqual([...formats.matchAll(/<option value="([^"]+)"/g)].map(match => match[1]), ['text', 'b16', 'b32', 'b64']);
+  assert.match(index, /id="base32-options"[^>]*\bhidden\b[\s\S]*?<select id="base32-variant"/);
+  assert.match(index, /<textarea id="text-draft"[^>]*><\/textarea>\s*<div class="text-footer">\s*<div class="text-meta">[\s\S]*?<div class="text-encoding">\s*<select id="text-encoding"[^>]*aria-label="Encoding"/);
 });

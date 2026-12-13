@@ -24,13 +24,16 @@
         <button type="button" id="keyboard-tab" role="tab" aria-label="Keyboard" title="Keyboard" aria-selected="false" aria-controls="keyboard-panel" tabindex="-1">
           <svg aria-hidden="true"><use href="./tab-icons.svg#keyboard"/></svg>
         </button>
-        <button type="button" id="text-tab" role="tab" aria-label="Text" title="Type or paste text" aria-selected="false" aria-controls="text-panel" tabindex="-1">
+        <button type="button" id="text-tab" role="tab" aria-label="Paste" title="Paste" aria-selected="false" aria-controls="text-panel" tabindex="-1">
           <svg aria-hidden="true"><use href="./tab-icons.svg#text"/></svg>
         </button>
         <button type="button" id="log-tab" role="tab" aria-label="Log" title="Log" aria-selected="false" aria-controls="log-panel" tabindex="-1">
           <svg aria-hidden="true"><use href="./tab-icons.svg#log"/></svg>
         </button>
-        <button type="button" id="settings-tab" role="tab" aria-label="Settings" title="Settings" aria-selected="false" aria-controls="settings-panel" tabindex="-1">
+        <button type="button" id="appearance-tab" role="tab" aria-label="Appearance" title="Appearance" aria-selected="false" aria-controls="appearance-panel" tabindex="-1">
+          <svg aria-hidden="true"><use href="./tab-icons.svg#appearance"/></svg>
+        </button>
+        <button type="button" id="settings-tab" role="tab" aria-label="Keyboard settings" title="Keyboard settings" aria-selected="false" aria-controls="settings-panel" tabindex="-1">
           <svg aria-hidden="true"><use href="./tab-icons.svg#settings"/></svg>
         </button>
         <button type="button" id="help-tab" role="tab" aria-label="Help" title="Help" aria-selected="false" aria-controls="help-panel" tabindex="-1">
@@ -48,21 +51,42 @@
       <div id="key-ticker" class="key-ticker" role="group" aria-label="Recent key presses" hidden>
         <div id="ticker-track" class="ticker-track"></div>
       </div>
-      <fieldset id="keyboard" aria-label="US QWERTY keyboard"></fieldset>
+      <fieldset id="keyboard-navigation" class="keyboard-navigation" aria-label="Navigation and control keys" hidden></fieldset>
+      <fieldset id="keyboard" aria-label="On-screen keyboard">
+        <div id="typing-rows"></div>
+        <div id="typing-bottom"></div>
+      </fieldset>
     </section>
 
     <section id="text-panel" class="instrument" role="tabpanel" aria-labelledby="text-tab" tabindex="0" hidden>
       <header class="panel-header">
-        <h1>Send text</h1>
-        <button id="send-text" type="submit" form="text-form" class="primary icon-button" aria-label="Send text" title="Send text" disabled>
+        <h1>Paste</h1>
+        <button id="send-text" type="submit" form="text-form" class="primary icon-button" aria-label="Send input" title="Send input" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 18 8-18 8 4-8-4-8Zm4 8h14"/></svg>
         </button>
       </header>
       <form id="text-form" autocomplete="off">
-        <textarea id="text-draft" rows="6" aria-label="Text to send" placeholder="Type or paste text" aria-describedby="text-hint"></textarea>
-        <div class="text-meta">
-          <p id="text-status" role="status"></p>
-          <p id="text-hint">Connect to send.</p>
+        <textarea id="text-draft" rows="6" aria-label="Input to send" placeholder="Type or paste text" aria-describedby="text-hint text-status"></textarea>
+        <div class="text-footer">
+          <div class="text-meta">
+            <p id="text-hint">Connect to send.</p>
+            <p id="text-status" role="status"></p>
+          </div>
+          <div class="text-encoding">
+            <select id="text-encoding" name="encoding" aria-label="Encoding">
+              <option value="text">Text</option>
+              <option value="b16">b16 (hex)</option>
+              <option value="b32">b32</option>
+              <option value="b64">b64</option>
+            </select>
+            <div id="base32-options" hidden>
+              <select id="base32-variant" aria-label="Base32 variant">
+                <option value="standard">Standard (RFC 4648)</option>
+                <option value="hex">Base32hex</option>
+                <option value="crockford">Crockford (no checksum)</option>
+              </select>
+            </div>
+          </div>
         </div>
       </form>
     </section>
@@ -109,65 +133,63 @@
             <input id="service" type="text" spellcheck="false" autocapitalize="none" aria-describedby="uuid-help" required>
             <label for="characteristic">Characteristic UUID</label>
             <input id="characteristic" type="text" spellcheck="false" autocapitalize="none" aria-describedby="uuid-help" required>
-            <button type="submit">Save target</button>
+            <button type="submit" class="primary icon-button" aria-label="Save target" title="Save target">
+              <svg aria-hidden="true"><use href="./action-icons.svg#save"/></svg>
+            </button>
           </fieldset>
         </form>
         <p id="target-status" role="status"></p>
       </details>
     </section>
 
-    <section id="settings-panel" class="instrument settings" role="tabpanel" aria-labelledby="settings-tab" tabindex="0" hidden>
-      <header class="panel-header"><h1>Settings</h1></header>
-      <fieldset id="settings-fields" aria-label="App preferences">
-        <section class="settings-group" aria-labelledby="appearance-heading">
-          <h2 id="appearance-heading">Appearance</h2>
+    <section id="appearance-panel" class="instrument settings" role="tabpanel" aria-labelledby="appearance-tab" tabindex="0" hidden>
+      <header class="panel-header"><h1>Appearance</h1></header>
+      <fieldset id="appearance-fields" aria-label="Appearance preferences">
+        <div class="settings-group">
           <label for="theme">Theme</label>
           <select id="theme">
             <option value="system">System</option>
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </select>
-        </section>
-        <section class="settings-group" aria-labelledby="layout-heading">
-          <h2 id="layout-heading">Layout</h2>
-          <select id="layout" aria-labelledby="layout-heading"></select>
           <label class="ticker-setting"><input type="checkbox" id="ticker-enabled"> Show key ticker</label>
           <label class="ticker-setting"><input type="checkbox" id="ticker-hex"> Always show hex</label>
-        </section>
-        <section class="settings-group" aria-labelledby="payload-heading">
-          <h2 id="payload-heading">Key payloads</h2>
-          <form id="key-form" autocomplete="off">
-            <label for="mapping">Key</label>
-            <select id="mapping"></select>
-            <output class="key-mapping" for="mapping" aria-label="Current key mapping">
-              <code id="mapping-key"></code>
-              <span>→</span>
-              <code id="mapping-value"></code>
-              <span id="mapping-format" class="mapping-format"></span>
-            </output>
-            <div class="key-settings">
-              <div>
-                <label for="format">Format</label>
-                <select id="format">
-                  <option value="ascii">Printable ASCII</option>
-                  <option value="hex">Hex bytes</option>
-                </select>
-              </div>
-              <div>
-                <label for="payload">Payload</label>
-                <input id="payload" type="text" spellcheck="false" autocapitalize="none" aria-describedby="payload-help" required>
-              </div>
-            </div>
-            <p id="payload-help">Use 1–20 printable ASCII characters or space-separated hex bytes.</p>
-            <div class="settings-actions">
-              <button type="submit">Save key</button>
-              <button type="button" id="restore-key">Use default for key</button>
-            </div>
-          </form>
-        </section>
-        <button type="button" id="reset">Reset all settings</button>
+        </div>
+        <p>Restore all app settings to their defaults.</p>
+        <button type="button" id="reset" aria-label="Reset all app settings" title="Reset all app settings">Reset</button>
       </fieldset>
-      <p id="settings-status" role="status"></p>
+      <p id="appearance-status" role="status"></p>
+    </section>
+
+    <section id="settings-panel" class="instrument settings" role="tabpanel" aria-labelledby="settings-tab" tabindex="0" hidden>
+      <header class="panel-header"><h1>Keyboard settings</h1></header>
+      <fieldset id="settings-fields" aria-label="Keyboard preferences">
+        <section class="settings-group">
+          <h2><label for="layout">Layout</label></h2>
+          <select id="layout"></select>
+        </section>
+        <section class="mapping-section" aria-labelledby="mapping-heading">
+          <div class="mapping-heading">
+            <h2 id="mapping-heading" tabindex="-1">Key mappings</h2>
+            <button type="button" id="reset-mappings" aria-label="Reset all key mappings" title="Reset all key mappings" disabled>Reset</button>
+          </div>
+          <details class="mapping-help">
+            <summary>Mapping help</summary>
+            <p id="mapping-help">Edit any key using 1–20 space-separated hex bytes, for example <code>0D 0A</code>. Rows are sorted by the bytes sent.</p>
+            <p>Shift and Fn select alternate keys in this table. Search for <strong>Ctrl+</strong> to edit control combinations (Ctrl+C defaults to <code>03</code>). Alt prefixes <code>1B</code>. Modifiers don’t send bytes on their own.</p>
+          </details>
+          <label for="mapping-filter">Find a key or hex code</label>
+          <input id="mapping-filter" type="search" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <p id="settings-status" role="status"></p>
+          <p id="mapping-empty" role="status" hidden>No matching keys.</p>
+          <table class="mapping-table" aria-labelledby="mapping-heading">
+            <thead>
+              <tr><th scope="col">Key</th><th scope="col" aria-sort="ascending">Hex bytes <span aria-hidden="true">↑</span></th></tr>
+            </thead>
+            <tbody id="mapping-rows"></tbody>
+          </table>
+        </section>
+      </fieldset>
     </section>
 
     <section id="help-panel" class="instrument help" role="tabpanel" aria-labelledby="help-tab" tabindex="0" hidden>
@@ -175,11 +197,15 @@
       <ul class="tab-guide" role="list">
         <li><svg aria-hidden="true"><use href="./tab-icons.svg#device"/></svg><span><strong>Device</strong> — Connect or configure a BLE device.</span></li>
         <li><svg aria-hidden="true"><use href="./tab-icons.svg#keyboard"/></svg><span><strong>Keyboard</strong> — Tap a key to send it.</span></li>
-        <li><svg aria-hidden="true"><use href="./tab-icons.svg#text"/></svg><span><strong>Text</strong> — Type, paste, and send text.</span></li>
+        <li><svg aria-hidden="true"><use href="./tab-icons.svg#text"/></svg><span><strong>Paste</strong> — Send UTF-8 text or bytes decoded from Base16, Base32, or Base64.</span></li>
         <li><svg aria-hidden="true"><use href="./tab-icons.svg#log"/></svg><span><strong>Log</strong> — View events or export JSONL.</span></li>
-        <li><svg aria-hidden="true"><use href="./tab-icons.svg#settings"/></svg><span><strong>Settings</strong> — Change layout or key payloads.</span></li>
+        <li><svg aria-hidden="true"><use href="./tab-icons.svg#appearance"/></svg><span><strong>Appearance</strong> — Change the theme or ticker.</span></li>
+        <li><svg aria-hidden="true"><use href="./tab-icons.svg#settings"/></svg><span><strong>Keyboard settings</strong> — Change layout or edit key mappings.</span></li>
         <li><svg aria-hidden="true"><use href="./tab-icons.svg#help"/></svg><span><strong>Help</strong> — Get started or troubleshoot.</span></li>
       </ul>
+      <h2 id="supported-devices" tabindex="-1">Supported devices and browsers</h2>
+      <p>Use <strong>Android Chrome</strong> for the best compatibility. Other browsers work only if they provide Web Bluetooth over HTTPS. Installing Gatto Keys won’t add Bluetooth support to an unsupported browser.</p>
+      <p>The receiving device must be a BLE peripheral with a GATT characteristic that accepts writes with response. Gatto Keys doesn’t act as a standard Bluetooth keyboard paired through system settings.</p>
       <h2>Connect and play</h2>
       <p>Open the HTTPS site in Android Chrome and turn on Bluetooth. In <strong>Device</strong>, tap the Bluetooth icon and choose your receiver. No pairing in Android Settings needed. Once connected, the keyboard opens and each tap sends immediately.</p>
       <h2>Install on your phone</h2>
@@ -188,7 +214,8 @@
       <p>Defaults match the reference receiver. For another device, set its service and characteristic UUIDs under <strong>Device → Bluetooth options</strong>. The characteristic must support GATT write with response.</p>
       <h2>Keys and text</h2>
       <p>Hold Shift to lock it. Tap it again to unlock. You can try the keyboard without a device; faint ticker entries haven’t been confirmed by a receiver.</p>
-      <p>In <strong>Settings</strong>, try hex <code>0D 0A</code> for Enter or <code>7F</code> for Backspace. These overrides affect only the keyboard. The <strong>Text</strong> tab sends UTF-8 without adding a newline.</p>
+      <p>Tap <strong>?123</strong> for numbers and punctuation, then <strong>ABC</strong> to go back. The strip above the typing rows holds navigation and control keys. Tap <strong>Fn</strong> for F1–F12. <strong>Ctrl</strong> and <strong>Alt</strong> modify the next key; tapping the modifier alone sends nothing. Edit the bytes under <strong>Keyboard settings → Key mappings</strong>.</p>
+      <p>Try hex <code>0D 0A</code> for Enter or <code>7F</code> for Backspace. These overrides affect only the keyboard. The <strong>Paste</strong> tab sends UTF-8 without adding a newline, or decodes <strong>b16</strong>, <strong>b32</strong>, and <strong>b64</strong> into raw bytes. Encoded modes ignore whitespace. Standard and URL-safe Base64 are supported, with or without padding.</p>
       <h2>If no devices appear</h2>
       <p>Try <strong>Show all devices in the picker</strong>. Check Chrome’s Nearby Devices permission, move closer, and make sure the receiver is advertising and isn’t connected to another app.</p>
       <h2>Where the bytes go</h2>

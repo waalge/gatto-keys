@@ -1,37 +1,23 @@
-function row(normal, shifted) {
-  return [...normal].map((id, index) => ({ id, shifted: shifted[index] }));
-}
+import { keys } from './keys.mjs';
+import { defaultLayout, layouts } from './layouts.mjs';
 
-export const rows = [
-  row('`1234567890-=', '~!@#$%^&*()_+'),
-  row('qwertyuiop[]\\', 'QWERTYUIOP{}|'),
-  row("asdfghjkl;'", 'ASDFGHJKL:"'),
-  row('zxcvbnm,./', 'ZXCVBNM<>?'),
-  [{ id: 'Backspace' }, { id: 'Space' }, { id: 'Enter' }],
-];
-
-export const layouts = {
-  standard: 'Standard — Backspace above Enter',
-  thumb: 'Thumb — Backspace next to Enter',
-};
-
-export function rowsForLayout(layout) {
-  const [numbers, qwerty, home, bottom, [backspace, space, enter]] = rows;
-  return layout === 'thumb'
-    ? [numbers, qwerty, home, bottom, [space, backspace, enter]]
-    : [numbers, qwerty, home, [...bottom, backspace], [space, enter]];
-}
+const ctrlMappings = new Map([
+  ...[...'@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_'].map((char, byte) => [`Ctrl+${char}`, formatHex([byte])]),
+  ['Ctrl+Space', '00'],
+  ['Ctrl+?', '7F'],
+]);
 
 export const payloadLabels = new Map(
-  rows.flat().flatMap(({ id, shifted }) => shifted
-    ? [[id, id], [shifted, `${shifted} (Shift + ${id})`]]
-    : [[id, id]]),
+  [...keys.values()].filter(key => !key.action).flatMap(({ id, shifted, label = id }) => shifted
+    ? [[id, label], [shifted, `${shifted} (Shift + ${label})`]]
+    : [[id, label]]),
 );
+for (const id of ctrlMappings.keys()) payloadLabels.set(id, id);
 
 export const defaults = Object.freeze({
   service: '6c1cb100-699b-4d17-a68c-c083dce83a7c',
   characteristic: '6c1cb101-699b-4d17-a68c-c083dce83a7c',
-  layout: 'standard',
+  layout: defaultLayout,
   theme: 'system',
   ticker: true,
   tickerHex: false,
@@ -55,6 +41,7 @@ export function parsePayload(format, value) {
     if (parts.length <= 20 && parts.every(part => /^[0-9a-f]{2}$/i.test(part))) {
       return Uint8Array.from(parts, part => Number.parseInt(part, 16));
     }
+    throw new Error('Enter 1–20 space-separated hex bytes (00–FF).');
   }
   throw new Error('Use 1–20 printable ASCII characters or 1–20 space-separated hex bytes.');
 }
@@ -66,7 +53,8 @@ function formatHex(bytes) {
 export function validateProfile(profile) {
   const service = uuid(profile?.service, 'service');
   const characteristic = uuid(profile.characteristic, 'characteristic');
-  const { overrides, layout = defaults.layout, theme = defaults.theme, ticker = defaults.ticker, tickerHex = defaults.tickerHex } = profile;
+  const { overrides, layout: savedLayout = defaults.layout, theme = defaults.theme, ticker = defaults.ticker, tickerHex = defaults.tickerHex } = profile;
+  const layout = ['standard', 'thumb'].includes(savedLayout) ? defaults.layout : savedLayout;
   if (typeof layout !== 'string' || !Object.hasOwn(layouts, layout)) {
     throw new Error('Unknown keyboard layout.');
   }
@@ -85,32 +73,50 @@ export function validateProfile(profile) {
   return { service, characteristic, layout, theme, ticker, tickerHex, overrides: Object.fromEntries(entries) };
 }
 
-const controls = new Map([['Space', 0x20], ['Enter', 0x0a], ['Backspace', 0x08]]);
-
 export function keyMapping(profile, key) {
   const override = profile.overrides[key];
   if (override) return { ...override, custom: true };
-  return controls.has(key)
-    ? { format: 'hex', value: formatHex([controls.get(key)]), custom: false }
+  const hex = keys.get(key)?.hex ?? ctrlMappings.get(key);
+  return hex
+    ? { format: 'hex', value: hex, custom: false }
     : { format: 'ascii', value: key, custom: false };
+}
+
+export function keyMappingsInHexOrder(profile) {
+  return [...payloadLabels].map(([id, label]) => {
+    const { format, value, custom } = keyMapping(profile, id);
+    return { id, label, hex: format === 'hex' ? value : formatHex(parsePayload(format, value)), custom };
+  }).sort((a, b) => (a.hex < b.hex ? -1 : a.hex > b.hex ? 1 : 0) || a.label.localeCompare(b.label));
 }
 
 function keyId(key, shifted) {
   return (shifted && key.shifted) || key.id;
 }
 
-export function tickerTokens(profile, key, shifted) {
-  const { format, value } = keyMapping(profile, keyId(key, shifted));
-  if (format === 'hex' || profile.tickerHex) {
-    const hex = format === 'hex' ? value : formatHex(payloadFor(profile, key, shifted));
-    return hex.split(' ').map(byte => `0x${byte}`);
+export function keyStroke(profile, key, { shift = false, ctrl = false, alt = false } = {}) {
+  let id = keyId(key, shift);
+  if (ctrl) {
+    const combo = `Ctrl+${id === 'Space' ? id : id.toUpperCase()}`;
+    if (ctrlMappings.has(combo)) id = combo;
   }
-  return [...value].map(char => char === ' ' ? '␣' : char);
+  const { format, value } = keyMapping(profile, id);
+  let bytes = parsePayload(format, value);
+  let showHex = format === 'hex' || profile.tickerHex;
+  if (alt) {
+    bytes = Uint8Array.of(0x1b, ...bytes);
+    showHex = true;
+  }
+  return {
+    bytes,
+    tokens: showHex ? formatHex(bytes).split(' ').map(byte => `0x${byte}`)
+      : [...value].map(char => char === ' ' ? '␣' : char),
+  };
+}
+
+export function tickerTokens(profile, key, shifted) {
+  return keyStroke(profile, key, { shift: shifted }).tokens;
 }
 
 export function payloadFor(profile, key, shifted) {
-  const mapping = keyId(key, shifted);
-  const override = profile.overrides[mapping];
-  return override ? parsePayload(override.format, override.value)
-    : Uint8Array.of(controls.get(mapping) ?? mapping.charCodeAt(0));
+  return keyStroke(profile, key, { shift: shifted }).bytes;
 }

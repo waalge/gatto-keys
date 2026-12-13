@@ -1,7 +1,9 @@
 import { chooserOptions, findWriter } from './bluetooth.mjs';
 import { createEventLog, formatClock, logLimit } from './event-log.mjs';
-import { defaults, keyMapping, layouts, payloadFor, payloadLabels, rows, rowsForLayout, tickerTokens, validateProfile } from './profile.mjs';
-import { encodeText, maxTextBytes } from './text.mjs';
+import { layouts, resolveLayout } from './layouts.mjs';
+import { createMappingTable } from './mapping-table.mjs';
+import { defaults, keyMappingsInHexOrder, keyStroke, payloadLabels, validateProfile } from './profile.mjs';
+import { maxTextBytes, maxWriteBytes, prepareText } from './text.mjs';
 import { createTicker } from './ticker.mjs';
 import { createWriteQueue } from './write-queue.mjs';
 
@@ -17,17 +19,19 @@ const deviceChoice = byId('device-choice');
 const deviceSelect = byId('device-select');
 const showAll = byId('show-all');
 const status = byId('status');
-const keyboard = byId('keyboard');
+const supportHeading = byId('supported-devices');
+const keyboardNavigation = byId('keyboard-navigation');
+const typingRows = byId('typing-rows');
+const typingBottom = byId('typing-bottom');
 const tabs = [...byId('tabs').querySelectorAll('[role="tab"]')];
 const settingsFields = byId('settings-fields');
+const appearanceFields = byId('appearance-fields');
 const settingsStatus = byId('settings-status');
+const appearanceStatus = byId('appearance-status');
+const resetMappings = byId('reset-mappings');
 const targetStatus = byId('target-status');
 const service = byId('service');
 const characteristic = byId('characteristic');
-const mapping = byId('mapping');
-const format = byId('format');
-const payload = byId('payload');
-const restoreKey = byId('restore-key');
 const layout = byId('layout');
 const theme = byId('theme');
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
@@ -36,6 +40,10 @@ const tickerHex = byId('ticker-hex');
 const tickerViewport = byId('key-ticker');
 const ticker = createTicker(tickerViewport, byId('ticker-track'));
 const textDraft = byId('text-draft');
+const textForm = byId('text-form');
+const textEncoding = byId('text-encoding');
+const base32Options = byId('base32-options');
+const base32Variant = byId('base32-variant');
 const sendText = byId('send-text');
 const textHint = byId('text-hint');
 const textStatus = byId('text-status');
@@ -43,9 +51,10 @@ const logList = byId('event-log');
 const log = createEventLog();
 const storageKey = 'gatto-keys.profile.v1';
 const recentKey = 'gatto-keys.recent-device.v1';
+const unsupported = window.isSecureContext && !navigator.bluetooth;
 const unavailable = !window.isSecureContext
   ? 'Bluetooth needs HTTPS.'
-  : !navigator.bluetooth ? 'Bluetooth unavailable. Try Android Chrome.' : '';
+  : unsupported ? '[Not Supported]' : '';
 
 let profile = defaults;
 let session;
@@ -102,6 +111,12 @@ function selectTab(selected, moveFocus = false) {
 }
 
 function showLocation() {
+  if (location.hash === `#${supportHeading.id}`) {
+    renderTab(byId('help-tab'));
+    supportHeading.focus({ preventScroll: true });
+    supportHeading.scrollIntoView();
+    return;
+  }
   const tab = tabs.find(tab => tab.id === `${location.hash.slice(1)}-tab`);
   renderTab(tab ?? byId(savedDevice() ? 'keyboard-tab' : 'device-tab'));
 }
@@ -134,16 +149,26 @@ try {
 }
 showTheme();
 
-function renderText() {
+function renderText({ reportError = false } = {}) {
   const connected = Boolean(session?.queue);
-  sendText.disabled = true;
+  const encoding = textEncoding.value;
+  const plain = encoding === 'text';
+  base32Options.hidden = encoding !== 'b32';
+  textDraft.spellcheck = plain;
+  textDraft.setAttribute('autocapitalize', plain ? 'sentences' : 'none');
+  textDraft.placeholder = plain ? 'Type or paste text' : 'Type or paste encoded input';
+  sendText.disabled = !connected || textSending || !(plain ? textDraft.value : textDraft.value.trim());
   try {
-    const block = encodeText(textDraft.value);
-    sendText.disabled = !connected || !block.byteLength || textSending;
-    textHint.textContent = `${block.byteLength} / ${maxTextBytes} UTF-8 bytes${connected ? '.' : ' · Connect to send.'}`;
+    const block = prepareText(textDraft.value, encoding, base32Variant.value);
+    sendText.disabled ||= !block.byteLength;
+    textHint.textContent = `${block.byteLength} / ${maxTextBytes} ${plain ? 'UTF-8' : 'decoded'} bytes${connected ? '.' : ' · Connect to send.'}`;
     return block;
   } catch (error) {
-    textHint.textContent = error.message;
+    textHint.textContent = connected ? 'Input will be checked on send.' : 'Connect to send.';
+    if (reportError) {
+      textDraft.setAttribute('aria-invalid', 'true');
+      textStatus.textContent = error.message;
+    }
   }
 }
 
@@ -169,16 +194,22 @@ function submitJob(current, kind, chunks, onComplete, onDiscard) {
   return accepted;
 }
 
-textDraft.addEventListener('input', () => {
+function onTextInput() {
+  textDraft.removeAttribute('aria-invalid');
   if (!textSending) textStatus.textContent = '';
   renderText();
-});
+}
+textDraft.addEventListener('input', onTextInput);
+textEncoding.addEventListener('change', onTextInput);
+base32Variant.addEventListener('change', onTextInput);
 
-byId('text-form').addEventListener('submit', event => {
+textForm.addEventListener('submit', event => {
   event.preventDefault();
   const current = session;
-  const block = renderText();
-  if (sendText.disabled) return;
+  if (!current?.queue || textSending) return;
+  const block = renderText({ reportError: true });
+  if (!block?.byteLength) return;
+  textDraft.removeAttribute('aria-invalid');
   const { chunks, byteLength } = block;
   textSending = true;
   textStatus.textContent = 'Sending…';
@@ -193,7 +224,7 @@ byId('text-form').addEventListener('submit', event => {
   });
   if (!accepted) {
     textSending = false;
-    textStatus.textContent = 'Queue full. Text not sent.';
+    textStatus.textContent = 'Queue full. Nothing sent.';
   } else if (session === current && queueFull) {
     queueFull = false;
     status.textContent = connectedMessage(current);
@@ -201,16 +232,21 @@ byId('text-form').addEventListener('submit', event => {
   renderText();
 });
 
-function keyButton(label, extraClass = '') {
+function keyButton(label) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = `key ${extraClass}`;
+  button.className = 'key';
   button.textContent = label;
   return button;
 }
 
-const shift = keyButton('', 'key--shift');
-const shiftingKeys = [];
+let shiftButtons = [];
+let modifierButtons = [];
+let keyFaces = [];
+const modifiers = { ctrl: false, alt: false, fn: false };
+let symbolsMode = false;
+let visibleLayer;
+let layerRows;
 let shiftMode = 'off';
 let holdTimer;
 let heldWith;
@@ -218,13 +254,61 @@ let heldWith;
 function setShift(mode) {
   shiftMode = mode;
   const shifted = mode !== 'off';
-  shift.dataset.mode = mode;
-  shift.setAttribute('aria-label', mode === 'locked' ? 'Shift locked' : 'Shift');
-  shift.title = mode === 'locked' ? 'Shift locked. Tap to unlock.' : 'Shift. Hold to lock.';
-  shift.setAttribute('aria-pressed', String(shifted));
-  for (const { button, key } of shiftingKeys) {
-    button.textContent = shifted ? key.shifted : key.id;
+  for (const button of shiftButtons) {
+    button.dataset.mode = mode;
+    button.setAttribute('aria-label', mode === 'locked' ? 'Shift locked' : 'Shift');
+    button.title = mode === 'locked' ? 'Shift locked. Tap to unlock.' : 'Shift. Hold to lock.';
+    button.setAttribute('aria-pressed', String(shifted));
   }
+  refreshKeys();
+}
+
+function refreshKeys() {
+  const layer = layerRows.symbols.length && (symbolsMode || modifiers.fn) ? 'symbols' : 'letters';
+  if (layer !== visibleLayer) {
+    typingRows.replaceChildren(...layerRows[layer]);
+    visibleLayer = layer;
+  }
+  for (const { button, action } of modifierButtons) {
+    if (action === 'symbols') {
+      const letters = layer === 'symbols';
+      button.textContent = letters ? 'ABC' : '?123';
+      button.title = letters ? 'Show letters' : 'Show numbers and punctuation';
+      button.setAttribute('aria-label', `${button.textContent} — ${button.title}`);
+    } else {
+      button.setAttribute('aria-pressed', String(modifiers[action]));
+    }
+  }
+  for (const entry of keyFaces) {
+    const { button, face, hint, key, fn } = entry;
+    const active = modifiers.fn && fn ? fn : key;
+    const shifted = shiftMode !== 'off' && active.shifted;
+    const legend = shifted || active.legend || active.id;
+    entry.active = active;
+    face.textContent = legend;
+    button.classList.toggle('key--word', legend.length > 1);
+    button.classList.toggle('key--special', Boolean(active.hex));
+    const label = active.label || legend;
+    button.setAttribute('aria-label', label);
+    button.title = !modifiers.fn && fn ? `${label} · Fn: ${fn.label || fn.id}` : label;
+    hint.textContent = active.shifted && !/^[a-z]$/.test(active.id) ? (shifted ? active.id : active.shifted) : '';
+    hint.hidden = !hint.textContent;
+  }
+}
+
+function resetModifiers() {
+  stopShiftHold();
+  heldWith = undefined;
+  modifiers.ctrl = modifiers.alt = modifiers.fn = false;
+  symbolsMode = false;
+  setShift('off');
+}
+
+function consumeModifiers() {
+  const changed = modifiers.ctrl || modifiers.alt;
+  modifiers.ctrl = modifiers.alt = false;
+  if (shiftMode === 'once') setShift('off');
+  else if (changed) refreshKeys();
 }
 
 function changeShift(mode) {
@@ -236,59 +320,85 @@ function stopShiftHold() {
   clearTimeout(holdTimer);
 }
 
-function startShiftHold(source) {
+function startShiftHold(button, source) {
   stopShiftHold();
   heldWith = undefined;
   holdTimer = setTimeout(() => {
-    heldWith = source;
+    heldWith = { button, source };
     changeShift('locked');
   }, 500);
 }
 
-shift.addEventListener('pointerdown', event => {
-  if (event.isPrimary && event.button === 0) startShiftHold('pointer');
-});
-for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) {
-  shift.addEventListener(type, stopShiftHold);
-}
-shift.addEventListener('contextmenu', event => event.preventDefault());
-shift.addEventListener('keydown', event => {
-  if (event.key === ' ' && !event.repeat) startShiftHold('keyboard');
-  if (event.key === 'Enter') heldWith = undefined;
-});
-shift.addEventListener('keyup', event => {
-  if (event.key === ' ') stopShiftHold();
-});
-shift.addEventListener('click', event => {
-  const source = event.detail ? 'pointer' : 'keyboard';
-  if (heldWith === source) {
+function createShiftButton() {
+  const button = keyButton('');
+  button.classList.add('key--shift', 'key--special');
+  button.addEventListener('pointerdown', event => {
+    if (event.isPrimary && event.button === 0) startShiftHold(button, 'pointer');
+  });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) {
+    button.addEventListener(type, stopShiftHold);
+  }
+  button.addEventListener('contextmenu', event => event.preventDefault());
+  button.addEventListener('keydown', event => {
+    if (event.key === ' ' && !event.repeat) startShiftHold(button, 'keyboard');
+    if (event.key === 'Enter') heldWith = undefined;
+  });
+  button.addEventListener('keyup', event => {
+    if (event.key === ' ') stopShiftHold();
+  });
+  button.addEventListener('click', event => {
+    const source = event.detail ? 'pointer' : 'keyboard';
+    const wasHeld = heldWith?.button === button && heldWith.source === source;
     heldWith = undefined;
-    return;
-  }
-  changeShift(shiftMode === 'off' ? 'once' : 'off');
-});
+    if (!wasHeld) changeShift(shiftMode === 'off' ? 'once' : 'off');
+  });
+  shiftButtons.push(button);
+  return button;
+}
 
-const buttons = new Map(rows.flat().map(key => {
-  const button = keyButton(key.id, key.id === 'Space' ? 'key--space' : key.id === 'Enter' ? 'key--enter' : '');
-  if (key.id === 'Backspace') {
-    button.classList.add('key--backspace');
-    button.textContent = '⌫';
-    button.setAttribute('aria-label', 'Backspace');
+function createKeyButton({ key, fn }) {
+  if (key.action === 'shift') return createShiftButton();
+  const button = keyButton(key.legend || key.id);
+  if (key.action) {
+    button.classList.add('key--special', 'key--word');
+    if (key.label) {
+      button.setAttribute('aria-label', key.label);
+      button.title = key.label;
+    }
+    modifierButtons.push({ button, action: key.action });
+    button.addEventListener('click', () => {
+      if (key.action === 'symbols') {
+        symbolsMode = visibleLayer !== 'symbols';
+        modifiers.fn = false;
+      } else {
+        modifiers[key.action] = !modifiers[key.action];
+      }
+      refreshKeys();
+    });
+    return button;
   }
-  if (key.shifted) shiftingKeys.push({ button, key });
+  const face = document.createElement('span');
+  const hint = document.createElement('span');
+  hint.className = 'key-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  button.replaceChildren(face, hint);
+  const entry = { button, face, hint, key, fn };
+  keyFaces.push(entry);
   button.addEventListener('click', () => {
     const current = session;
     const canSend = Boolean(current?.queue);
-    const shifted = shiftMode !== 'off';
+    const { bytes, tokens } = keyStroke(profile, entry.active, { ...modifiers, shift: shiftMode !== 'off' });
     const markPress = profile.ticker
-      ? ticker.append(tickerTokens(profile, key, shifted), canSend ? 'pending' : 'unsent')
+      ? ticker.append(tokens, canSend ? 'pending' : 'unsent')
       : undefined;
     if (!canSend) {
       record('send.skipped', { kind: 'key', reason: 'not-connected' });
-      if (shiftMode === 'once') setShift('off');
+      consumeModifiers();
       return;
     }
-    const accepted = submitJob(current, 'key', [payloadFor(profile, key, shifted)],
+    const chunks = bytes.length <= maxWriteBytes ? [bytes]
+      : [bytes.subarray(0, maxWriteBytes), bytes.subarray(maxWriteBytes)];
+    const accepted = submitJob(current, 'key', chunks,
       () => markPress?.('sent'),
       () => markPress?.('unconfirmed'));
     if (session !== current) return;
@@ -297,27 +407,37 @@ const buttons = new Map(rows.flat().map(key => {
       queueFull = true;
       status.textContent = 'Write queue full. That tap was not sent; wait and try again.';
     } else {
-      if (shiftMode === 'once') setShift('off');
+      consumeModifiers();
       if (queueFull) status.textContent = connectedMessage(current);
       queueFull = false;
     }
   });
-  return [key.id, button];
-}));
+  return button;
+}
 
-for (const [id, label] of Object.entries(layouts)) layout.add(new Option(label, id));
+for (const [id, { label }] of Object.entries(layouts)) layout.add(new Option(label, id));
+
+function createKeyRow(slots) {
+  const row = document.createElement('div');
+  row.className = 'key-row';
+  row.style.gridTemplateColumns = slots.map(({ width }) => `minmax(0, ${width}fr)`).join(' ');
+  row.append(...slots.map(createKeyButton));
+  return row;
+}
 
 function showLayout() {
   layout.value = profile.layout;
-  keyboard.dataset.layout = profile.layout;
-  const keyRows = rowsForLayout(profile.layout).map((keys, index) => {
-    const row = document.createElement('div');
-    row.className = 'key-row';
-    if (index === 3) row.append(shift);
-    row.append(...keys.map(({ id }) => buttons.get(id)));
-    return row;
-  });
-  keyboard.replaceChildren(...keyRows);
+  shiftButtons = [];
+  modifierButtons = [];
+  keyFaces = [];
+  const { rows, symbols, bottom, navigation, controls } = resolveLayout(profile.layout);
+  const topRows = [navigation, controls].filter(row => row.length);
+  keyboardNavigation.hidden = !topRows.length;
+  keyboardNavigation.replaceChildren(...topRows.map(createKeyRow));
+  typingBottom.replaceChildren(...(bottom.length ? [createKeyRow(bottom)] : []));
+  layerRows = { letters: rows.map(createKeyRow), symbols: symbols.map(createKeyRow) };
+  visibleLayer = undefined;
+  resetModifiers();
 }
 
 function showTickerSetting() {
@@ -379,7 +499,15 @@ function connectedMessage(current) {
 function renderConnection(message, failed = false) {
   const connected = Boolean(session?.queue);
   const connecting = Boolean(session) && !connected;
-  status.textContent = message;
+  if (unsupported) {
+    const link = document.createElement('a');
+    link.href = `#${supportHeading.id}`;
+    link.textContent = message;
+    link.title = supportHeading.textContent;
+    status.replaceChildren(link);
+  } else {
+    status.textContent = message;
+  }
   const connectLabel = connected ? 'Disconnect Bluetooth' : connecting ? 'Connecting via Bluetooth' : 'Connect via Bluetooth';
   const state = connected ? 'connected' : connecting ? 'pending'
     : unavailable || failed ? 'unavailable' : 'disconnected';
@@ -392,6 +520,7 @@ function renderConnection(message, failed = false) {
   showAll.disabled = Boolean(unavailable) || Boolean(session);
   byId('target-fields').disabled = connecting;
   settingsFields.disabled = connecting;
+  appearanceFields.disabled = connecting;
   byId('indicator').dataset.state = state;
   renderText();
 }
@@ -404,8 +533,7 @@ function endSession(current, message, reason) {
   current.device?.removeEventListener('gattserverdisconnected', current.onDisconnect);
   if (current.device?.gatt?.connected) current.device.gatt.disconnect();
   queueFull = false;
-  stopShiftHold();
-  setShift('off');
+  resetModifiers();
   renderConnection(message, ['picker-error', 'connection-error', 'write-failure'].includes(reason));
 }
 
@@ -490,23 +618,40 @@ byId('bluetooth-options').addEventListener('toggle', event => {
   record('device.options_toggled', { open: event.currentTarget.open });
 });
 
-for (const [key, label] of payloadLabels) mapping.add(new Option(label, key));
+const showMappings = createMappingTable(byId('mapping-rows'), byId('mapping-filter'), byId('mapping-empty'), {
+  save(key, value) {
+    try {
+      const overrides = { ...profile.overrides, [key]: { format: 'hex', value } };
+      applyProfile(validateProfile({ ...profile, overrides }), 'key-payload', `Saved bytes for ${payloadLabels.get(key)}.`);
+      renderMappings();
+    } catch (error) {
+      record('settings.rejected', { setting: 'key-payload' });
+      throw error;
+    }
+  },
+  restore(key) {
+    const overrides = { ...profile.overrides };
+    delete overrides[key];
+    applyProfile({ ...profile, overrides }, 'restore-key', `Restored default bytes for ${payloadLabels.get(key)}.`);
+    renderMappings();
+  },
+});
+
+function renderMappings(options) {
+  resetMappings.disabled = Object.keys(profile.overrides).length === 0;
+  showMappings(keyMappingsInHexOrder(profile), options);
+}
+
+resetMappings.addEventListener('click', () => {
+  if (!window.confirm('Reset all key mappings to their defaults? Other settings will not change.')) return;
+  applyProfile({ ...profile, overrides: defaults.overrides }, 'reset-mappings', 'Default key mappings restored.');
+  renderMappings({ resetEditors: true });
+  byId('mapping-heading').focus({ preventScroll: true });
+});
 
 function showTarget() {
   service.value = profile.service;
   characteristic.value = profile.characteristic;
-}
-
-function showOverride() {
-  const key = mapping.value;
-  const spec = profile.overrides[key];
-  const current = keyMapping(profile, key);
-  byId('mapping-key').textContent = key;
-  byId('mapping-value').textContent = current.format === 'ascii' ? JSON.stringify(current.value) : current.value;
-  byId('mapping-format').textContent = `${current.format === 'ascii' ? 'Text' : 'Hex'} · ${current.custom ? 'Custom' : 'Default'}`;
-  format.value = spec?.format ?? 'ascii';
-  payload.value = spec?.value ?? '';
-  restoreKey.disabled = !spec;
 }
 
 function applyProfile(next, setting, success, feedback = settingsStatus) {
@@ -544,51 +689,28 @@ layout.addEventListener('change', () => {
 });
 
 theme.addEventListener('change', () => {
-  applyProfile({ ...profile, theme: theme.value }, 'theme', 'Theme saved.');
+  applyProfile({ ...profile, theme: theme.value }, 'theme', 'Theme saved.', appearanceStatus);
   showTheme();
 });
 
 tickerEnabled.addEventListener('change', () => {
-  applyProfile({ ...profile, ticker: tickerEnabled.checked }, 'ticker', 'Ticker setting saved.');
+  applyProfile({ ...profile, ticker: tickerEnabled.checked }, 'ticker', 'Ticker setting saved.', appearanceStatus);
   showTickerSetting();
 });
 
 tickerHex.addEventListener('change', () => {
-  applyProfile({ ...profile, tickerHex: tickerHex.checked }, 'ticker-format', 'Ticker format saved.');
+  applyProfile({ ...profile, tickerHex: tickerHex.checked }, 'ticker-format', 'Ticker format saved.', appearanceStatus);
   ticker.clear();
 });
 
-mapping.addEventListener('change', () => {
-  showOverride();
-  settingsStatus.textContent = '';
-});
-
-byId('key-form').addEventListener('submit', event => {
-  event.preventDefault();
-  try {
-    const key = mapping.value;
-    const overrides = { ...profile.overrides, [key]: { format: format.value, value: payload.value } };
-    applyProfile(validateProfile({ ...profile, overrides }), 'key-payload', `Saved payload for ${payloadLabels.get(key)}.`);
-    showOverride();
-  } catch (error) {
-    record('settings.rejected', { setting: 'key-payload' });
-    settingsStatus.textContent = error.message;
-  }
-});
-
-restoreKey.addEventListener('click', () => {
-  const overrides = { ...profile.overrides };
-  delete overrides[mapping.value];
-  applyProfile({ ...profile, overrides }, 'restore-key', 'Default payload restored for this key.');
-  showOverride();
-});
-
 byId('reset').addEventListener('click', () => {
-  applyProfile(defaults, 'reset', 'Default settings restored.');
+  if (!window.confirm('Reset all app settings, including custom key mappings and the Bluetooth target?')) return;
+  applyProfile(defaults, 'reset', 'Default settings restored.', appearanceStatus);
   targetStatus.textContent = '';
+  settingsStatus.textContent = '';
   showAll.checked = false;
   showTarget();
-  showOverride();
+  renderMappings({ resetEditors: true });
   showLayout();
   showTickerSetting();
   showTheme();
@@ -596,10 +718,9 @@ byId('reset').addEventListener('click', () => {
 });
 
 showTarget();
-showOverride();
+renderMappings();
 showLayout();
 showTickerSetting();
-setShift('off');
 renderConnection(unavailable || 'No device connected.');
 showLocation();
 void loadRecent(savedDevice());
