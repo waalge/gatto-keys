@@ -14,7 +14,13 @@ test('both pages and every site asset resolve under a Pages project path', async
     const path = url.pathname.slice(project.pathname.length) || 'index.html';
     if (visited.has(path)) return;
     visited.add(path);
-    const source = await readFile(new URL(path, site), 'utf8');
+    const file = new URL(path, site);
+    if (path.endsWith('.png')) {
+      const png = await readFile(file);
+      assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+      return;
+    }
+    const source = await readFile(file, 'utf8');
     assert.ok(source.trim(), `${path} is empty`);
     if (path.endsWith('.html')) {
       assert.match(source, /<title>[^<]+<\/title>/);
@@ -22,6 +28,26 @@ test('both pages and every site asset resolve under a Pages project path', async
       for (const [, link] of source.matchAll(/\b(?:href|src)="([^"]+)"/g)) await visit(link, url);
     } else if (path.endsWith('.mjs')) {
       for (const [, link] of source.matchAll(/\bfrom ['"]([^'"]+)['"]/g)) await visit(link, url);
+      for (const [, link] of source.matchAll(/new URL\('([^']+)', import\.meta\.url\)/g)) await visit(link, url);
+    } else if (path.endsWith('.webmanifest')) {
+      const manifest = JSON.parse(source);
+      assert.equal(manifest.display, 'standalone');
+      for (const reference of [manifest.scope, manifest.start_url]) {
+        assert.equal(new URL(reference, url).href, project.href);
+        await visit(reference, url);
+      }
+      const css = await readFile(new URL('style.css', site), 'utf8');
+      const pageColor = css.match(/--page: (#\w+);/)[1];
+      assert.equal(manifest.theme_color, pageColor);
+      assert.equal(manifest.background_color, pageColor);
+      const launchIcons = manifest.icons.filter(icon => !icon.purpose || icon.purpose === 'any');
+      assert.deepEqual(launchIcons.map(icon => icon.sizes), ['192x192', '512x512']);
+      for (const icon of manifest.icons) {
+        await visit(icon.src, url);
+        assert.equal(icon.type, 'image/png');
+        const png = await readFile(new URL(icon.src, site));
+        assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.sizes);
+      }
     }
   }
 
@@ -32,6 +58,7 @@ test('both pages and every site asset resolve under a Pages project path', async
   assert.match(help, /<a href="\.\/#help">/);
   assert.match(help, /http-equiv="refresh" content="0; url=\.\/#help"/);
   const index = await readFile(new URL('index.html', site), 'utf8');
+  assert.match(index, /rel="manifest" href="\.\/manifest\.webmanifest"/);
   const labels = [...index.matchAll(/role="tab" aria-label="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(labels, ['Device', 'Keyboard', 'Text', 'Log', 'Settings', 'Help']);
   assert.match(index, /id="help-panel"[^>]*aria-labelledby="help-tab"/);

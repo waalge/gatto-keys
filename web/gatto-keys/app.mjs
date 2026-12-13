@@ -5,6 +5,12 @@ import { encodeText, maxTextBytes } from './text.mjs';
 import { createTicker } from './ticker.mjs';
 import { createWriteQueue } from './write-queue.mjs';
 
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register(new URL('./sw.js', import.meta.url)).catch(error => {
+    console.warn('Offline setup failed:', error);
+  });
+}
+
 const byId = id => document.getElementById(id);
 const connect = byId('connect');
 const deviceChoice = byId('device-choice');
@@ -327,6 +333,8 @@ function showTheme() {
   const dark = profile.theme === 'system' ? systemTheme.matches : profile.theme === 'dark';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   byId('favicon').href = byId(dark ? 'logo-night' : 'logo-day').src;
+  document.querySelector('meta[name="theme-color"]').content =
+    getComputedStyle(document.documentElement).getPropertyValue('--page').trim();
 }
 
 systemTheme.addEventListener('change', () => {

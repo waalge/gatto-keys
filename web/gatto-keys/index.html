@@ -3,8 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="theme-color" content="#f6f3e9">
   <title>Gatto Keys</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <link id="favicon" rel="icon" href="./blue-cat-piano.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
@@ -179,6 +182,8 @@
       </ul>
       <h2>Connect and play</h2>
       <p>Open the HTTPS site in Android Chrome and turn on Bluetooth. In <strong>Device</strong>, tap the Bluetooth icon and choose your receiver. No pairing in Android Settings needed. Once connected, the keyboard opens and each tap sends immediately.</p>
+      <h2>Install on your phone</h2>
+      <p>In Android Chrome, open the menu and choose <strong>Add to Home screen → Install</strong>. After the first online visit, the app can open offline. Sending keys still requires a Bluetooth connection to your receiver.</p>
       <h2>Other receivers</h2>
       <p>Defaults match the reference receiver. For another device, set its service and characteristic UUIDs under <strong>Device → Bluetooth options</strong>. The characteristic must support GATT write with response.</p>
       <h2>Keys and text</h2>

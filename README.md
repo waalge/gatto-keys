@@ -18,19 +18,30 @@ node scripts/serve.mjs
 Open `http://127.0.0.1:8080/` on the machine running the server. The Node
 preview serves only the static site and listens only on loopback. The tests
 check profile validation, key mapping, BLE chooser/discovery options, ordered
-writes (including overflow, disconnect, and write failure), and both pages
-and their assets at a simulated GitHub Pages project path, plus the local
-preview server.
+writes (including overflow, disconnect, and write failure), both pages and
+their PWA assets at a simulated GitHub Pages project path, and the local
+preview server. If the service worker serves stale files while developing,
+enable **Bypass for network** in DevTools → Application → Service Workers.
 
 ## GitHub Actions and Pages
 
-On pull requests and pushes, the **Gatto Keys** workflow runs the same tests and
-uploads the static directory as the **gatto-keys-site** artifact. The directory
-can also be served as-is by any HTTPS static host.
+The **Gatto Keys** workflow runs the same tests, versions the offline cache
+with the commit SHA, and uploads the static directory as **gatto-keys-site**.
+The deploy job publishes that same artifact. The files can also be served
+as-is by any HTTPS static host; installation is from the live URL, not the
+downloaded archive.
 
 When ready to publish, the repository owner can select **Settings → Pages →
 Build and deployment → Source → GitHub Actions**. Then push to the default
-branch. A successful check job on that push is required before deployment; the
-deploy job is skipped for pull requests, non-default branches, and repositories
-without Pages enabled. Use the HTTPS URL shown in **Settings → Pages**, typically
-`https://OWNER.github.io/REPO/` for a project site.
+branch or run **Gatto Keys** manually from **Actions** on that branch.
+Deployment requires passing tests and is skipped for pull requests,
+non-default branches, and repositories without Pages enabled.
+
+Open the HTTPS URL from **Settings → Pages** (for this repository:
+`https://waalge.github.io/gatto-keys/`) in Android Chrome. Choose
+**⋮ → Add to Home screen → Install**. After a successful first online
+load, the app can open without internet access. Sending keys still
+requires a compatible BLE receiver and a browser that supports Web
+Bluetooth; installing the PWA does not add Bluetooth support to browsers
+that lack it. Close all open Gatto Keys tabs and app windows to let a
+downloaded update take effect.

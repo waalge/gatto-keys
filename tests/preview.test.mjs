@@ -17,11 +17,14 @@ test('Node preview serves the site with correct MIME types and keeps other files
     ['/style.css', 'text/css'],
     ['/app.mjs?preview=1', 'text/javascript'],
     ['/blue-cat-piano.svg', 'image/svg+xml'],
+    ['/manifest.webmanifest', 'application/manifest+json'],
+    ['/sw.js', 'text/javascript'],
+    ['/icon-192.png', 'image/png'],
   ]) {
     const response = await get(path);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('content-type').split(';')[0], type);
-    assert.ok((await response.text()).length);
+    assert.ok((await response.arrayBuffer()).byteLength);
   }
 
   const head = await get('/', { method: 'HEAD' });

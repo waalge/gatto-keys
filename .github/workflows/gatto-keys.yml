@@ -1,6 +1,6 @@
 name: Gatto Keys
 
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 
 permissions:
   contents: read
@@ -14,6 +14,8 @@ jobs:
         with:
           node-version-file: .node-version
       - run: node --test tests/*.test.mjs
+      - name: Version the offline cache for this artifact
+        run: sed -i "s/__BUILD_ID__/${GITHUB_SHA}/" web/gatto-keys/sw.js
       - uses: actions/upload-artifact@v4
         with:
           name: gatto-keys-site
@@ -22,7 +24,7 @@ jobs:
 
   deploy:
     needs: check
-    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event.repository.has_pages == true
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event.repository.has_pages == true
     runs-on: ubuntu-latest
     permissions:
       pages: write
