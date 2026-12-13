@@ -227,6 +227,9 @@ fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .settings p { margin: .25rem 0 .75rem; }
 #target-form, .settings-group { margin-bottom: .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
 .settings-group h2 { margin-top: 0; }
+.update-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .65rem; }
+.update-controls a { font-size: .875rem; }
+#update-status { color: var(--muted); font-size: .875rem; }
 .settings label:not(.show-all) { display: block; font-weight: 600; margin-top: .4rem; }
 .settings .ticker-setting:not(.show-all) { margin-top: .65rem; }
 .ticker-setting input { accent-color: var(--accent); }
@@ -282,8 +285,8 @@ fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
   min-width: 0;
   text-align: center;
 }
-#settings-status:empty, #appearance-status:empty, #target-status:empty, #update-status:empty { display: none; }
-#settings-status:not(:empty), #appearance-status:not(:empty), #target-status:not(:empty), #update-status:not(:empty) { margin-top: .75rem; }
+#settings-status:empty, #appearance-status:empty, #target-status:empty { display: none; }
+#settings-status:not(:empty), #appearance-status:not(:empty), #target-status:not(:empty) { margin-top: .75rem; }
 .help p { margin: .4em 0 1em; }
 .tab-guide { list-style: none; padding: 0; margin: 0 0 1rem; }
 .tab-guide li { display: flex; align-items: flex-start; gap: .6rem; margin: .4rem 0; }

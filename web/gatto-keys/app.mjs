@@ -22,16 +22,14 @@ if (serviceWorker) {
     byId('app-update').hidden = false;
     button.addEventListener('click', async () => {
       button.disabled = true;
-      feedback.textContent = 'Checking for updates…';
+      feedback.textContent = 'Checking…';
       try {
         const currentRegistration = (await registration) ?? await register();
         const available = await checkForUpdate(currentRegistration);
-        feedback.textContent = available
-          ? 'Update downloaded. Close all Gatto Keys tabs and app windows, then reopen the app.'
-          : 'No update found.';
+        feedback.textContent = available ? 'Update ready.' : 'Up to date.';
       } catch (error) {
         console.warn('Update check failed:', error);
-        feedback.textContent = 'Could not check for updates. Check your internet connection and try again.';
+        feedback.textContent = 'Check failed.';
       } finally {
         button.disabled = false;
       }
@@ -45,6 +43,7 @@ const deviceSelect = byId('device-select');
 const showAll = byId('show-all');
 const status = byId('status');
 const supportHeading = byId('supported-devices');
+const helpTopics = [supportHeading, byId('app-update-help')];
 const keyboardNavigation = byId('keyboard-navigation');
 const typingRows = byId('typing-rows');
 const typingBottom = byId('typing-bottom');
@@ -136,10 +135,11 @@ function selectTab(selected, moveFocus = false) {
 }
 
 function showLocation() {
-  if (location.hash === `#${supportHeading.id}`) {
+  const topic = helpTopics.find(heading => location.hash === `#${heading.id}`);
+  if (topic) {
     renderTab(byId('help-tab'));
-    supportHeading.focus({ preventScroll: true });
-    supportHeading.scrollIntoView();
+    topic.focus({ preventScroll: true });
+    topic.scrollIntoView();
     return;
   }
   const tab = tabs.find(tab => tab.id === `${location.hash.slice(1)}-tab`);

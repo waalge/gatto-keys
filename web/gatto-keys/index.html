@@ -165,8 +165,11 @@
       <header class="panel-header"><h1>Keyboard settings</h1></header>
       <section id="app-update" class="settings-group" aria-labelledby="app-update-heading" hidden>
         <h2 id="app-update-heading">App updates</h2>
-        <button type="button" id="check-update">Check for updates</button>
-        <p id="update-status" role="status"></p>
+        <div class="update-controls">
+          <button type="button" id="check-update">Check for updates</button>
+          <span id="update-status" role="status"></span>
+          <a href="#app-update-help">Status help</a>
+        </div>
       </section>
       <fieldset id="settings-fields" aria-label="Keyboard preferences">
         <section class="settings-group">
@@ -215,6 +218,13 @@
       <p>Open the HTTPS site in Android Chrome and turn on Bluetooth. In <strong>Device</strong>, tap the Bluetooth icon and choose your receiver. No pairing in Android Settings needed. Once connected, the keyboard opens and each tap sends immediately.</p>
       <h2>Install on your phone</h2>
       <p>In Android Chrome, open the menu and choose <strong>Add to Home screen → Install</strong>. After the first online visit, the app can open offline. Sending keys still requires a Bluetooth connection to your receiver.</p>
+      <h2 id="app-update-help" tabindex="-1">App update statuses</h2>
+      <ul>
+        <li><strong>Checking…</strong> — Looking for and downloading updates.</li>
+        <li><strong>Update ready.</strong> — Close all Gatto Keys tabs and windows, then reopen the app.</li>
+        <li><strong>Up to date.</strong> — No newer version was found.</li>
+        <li><strong>Check failed.</strong> — Check your internet connection and try again.</li>
+      </ul>
       <h2>Other receivers</h2>
       <p>Defaults match the reference receiver. For another device, set its service and characteristic UUIDs under <strong>Device → Bluetooth options</strong>. The characteristic must support GATT write with response.</p>
       <h2>Keys and text</h2>

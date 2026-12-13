@@ -25,7 +25,10 @@ test('both pages and every site asset resolve under a Pages project path', async
     if (path.endsWith('.html')) {
       assert.match(source, /<title>[^<]+<\/title>/);
       assert.match(source, /name="viewport"/);
-      for (const [, link] of source.matchAll(/\b(?:href|src)="([^"]+)"/g)) await visit(link, url);
+      for (const [, link] of source.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+        if (link.startsWith('#')) assert.ok(source.includes(`id="${link.slice(1)}"`), `Missing anchor ${link}`);
+        else await visit(link, url);
+      }
     } else if (path.endsWith('.mjs')) {
       for (const [, link] of source.matchAll(/\bfrom ['"]([^'"]+)['"]/g)) await visit(link, url);
       for (const [, link] of source.matchAll(/new URL\('([^']+)', import\.meta\.url\)/g)) await visit(link, url);
@@ -92,7 +95,9 @@ test('Appearance owns theme and ticker; Keyboard settings owns layout and the he
     assert.ok(!settings.includes(`id="${id}"`));
   }
   assert.match(settings, /<select id="layout"/);
-  assert.match(settings, /<section id="app-update"[^>]*\bhidden\b[^>]*>[\s\S]*?<button type="button" id="check-update">Check for updates<\/button>\s*<p id="update-status" role="status">/);
+  assert.match(settings, /<section id="app-update"[^>]*\bhidden\b[^>]*>[\s\S]*?<button type="button" id="check-update">Check for updates<\/button>\s*<span id="update-status" role="status">/);
+  assert.match(settings, /<a href="#app-update-help">Status help<\/a>/);
+  assert.match(index, /<h2 id="app-update-help" tabindex="-1">App update statuses<\/h2>/);
   assert.match(settings, /<button[^>]*\bid="reset-mappings"[^>]*>Reset<\/button>/);
   assert.match(settings, /<details class="mapping-help">\s*<summary>Mapping help<\/summary>/);
   assert.match(settings, /<th scope="col" aria-sort="ascending">Hex bytes/);
