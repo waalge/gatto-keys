@@ -1,36 +1,49 @@
-// The limit includes the active write. Closing discards waiting taps; an
-// already submitted GATT operation cannot be taken back.
+// The limit counts jobs, including the active one. A batch is one job so
+// key taps never interrupt its chunks. An in-flight write cannot be undone.
 export function createWriteQueue(write, onFailure, limit = 16) {
   const pending = [];
-  let active = false;
+  let active;
   let closed = false;
 
-  function close() {
+  function close(reason = 'disconnect') {
+    if (closed) return;
     closed = true;
-    pending.length = 0;
+    active?.onDiscard?.(reason, active.acknowledged);
+    for (const job of pending.splice(0)) job.onDiscard?.(reason, 0);
   }
 
   async function drain() {
-    active = true;
     try {
-      while (!closed && pending.length) await write(pending.shift());
+      while (!closed && pending.length) {
+        active = pending.shift();
+        for (const bytes of active.chunks) {
+          await write(bytes, active.tag, active.acknowledged + 1);
+          if (closed) return;
+          active.acknowledged++;
+        }
+        active.onComplete?.();
+        active = undefined;
+      }
     } catch (error) {
       if (!closed) {
-        close();
+        close('write-failure');
         onFailure(error);
       }
     } finally {
-      active = false;
+      active = undefined;
     }
   }
 
+  function enqueueBatch(chunks, options = {}) {
+    if (!chunks.length || closed || pending.length + Number(Boolean(active)) >= limit) return false;
+    pending.push({ ...options, chunks, acknowledged: 0 });
+    if (!active) void drain();
+    return true;
+  }
+
   return {
-    enqueue(bytes) {
-      if (closed || pending.length + Number(active) >= limit) return false;
-      pending.push(bytes);
-      if (!active) void drain();
-      return true;
-    },
+    enqueue: (bytes, options) => enqueueBatch([bytes], options),
+    enqueueBatch,
     close,
   };
 }

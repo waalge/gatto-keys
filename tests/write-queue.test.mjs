@@ -44,6 +44,40 @@ test('reports overflow and accepts fresh taps once there is space', async () => 
   await writes[2].promise;
 });
 
+test('a block occupies one queue slot and stays contiguous with key taps', async () => {
+  const { queue, tap, writes } = harness(3);
+  const outcomes = [];
+  tap(1);
+  assert.equal(queue.enqueueBatch([Uint8Array.of(2), Uint8Array.of(3)], {
+    onComplete: () => outcomes.push('block complete'),
+  }), true);
+  assert.equal(tap(4), true);
+  assert.equal(tap(5), false);
+  for (const [index, byte] of [1, 2, 3, 4].entries()) {
+    assert.equal(writes.length, index + 1);
+    assert.deepEqual(writes[index].bytes, [byte]);
+    writes[index].resolve();
+    await writes[index].promise;
+  }
+  assert.deepEqual(outcomes, ['block complete']);
+});
+
+test('disconnect interrupts a block and reports only the confirmed chunks', async () => {
+  const { queue, tap, writes } = harness();
+  const discarded = [];
+  queue.enqueueBatch([Uint8Array.of(1), Uint8Array.of(2), Uint8Array.of(3)], {
+    onDiscard: (...args) => discarded.push(args),
+  });
+  tap(4);
+  writes[0].resolve();
+  await writes[0].promise;
+  queue.close('user-disconnect');
+  assert.deepEqual(discarded, [['user-disconnect', 1]]);
+  writes[1].resolve();
+  await writes[1].promise;
+  assert.deepEqual(writes.map(write => write.bytes), [[1], [2]]);
+});
+
 test('disconnect clears pending taps even when an old response arrives after reconnect', async () => {
   const old = harness();
   old.tap(1);
