@@ -92,6 +92,7 @@ test('Appearance owns theme and ticker; Keyboard settings owns layout and the he
     assert.ok(!settings.includes(`id="${id}"`));
   }
   assert.match(settings, /<select id="layout"/);
+  assert.match(settings, /<section id="app-update"[^>]*\bhidden\b[^>]*>[\s\S]*?<button type="button" id="check-update">Check for updates<\/button>\s*<p id="update-status" role="status">/);
   assert.match(settings, /<button[^>]*\bid="reset-mappings"[^>]*>Reset<\/button>/);
   assert.match(settings, /<details class="mapping-help">\s*<summary>Mapping help<\/summary>/);
   assert.match(settings, /<th scope="col" aria-sort="ascending">Hex bytes/);

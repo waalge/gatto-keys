@@ -16,6 +16,7 @@ const assets = [
   './profile.mjs',
   './text.mjs',
   './ticker.mjs',
+  './update.mjs',
   './write-queue.mjs',
   './blue-cat-piano.svg',
   './blue-cat-piano-night.svg',

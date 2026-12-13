@@ -96,5 +96,6 @@ Open the HTTPS URL from **Settings → Pages** (for this repository:
 load, the app can open without internet access. Sending keys still
 requires a compatible BLE receiver and a browser that supports Web
 Bluetooth; installing the PWA does not add Bluetooth support to browsers
-that lack it. Close all open Gatto Keys tabs and app windows to let a
-downloaded update take effect.
+that lack it. In the installed app, use **Keyboard settings → Check for
+updates**. If an update is downloaded, close all open Gatto Keys tabs and
+app windows, then reopen the app to use the new version.

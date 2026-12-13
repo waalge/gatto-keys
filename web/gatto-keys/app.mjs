@@ -5,15 +5,40 @@ import { createMappingTable } from './mapping-table.mjs';
 import { defaults, keyMappingsInHexOrder, keyStroke, payloadLabels, validateProfile } from './profile.mjs';
 import { maxTextBytes, maxWriteBytes, prepareText } from './text.mjs';
 import { createTicker } from './ticker.mjs';
+import { checkForUpdate } from './update.mjs';
 import { createWriteQueue } from './write-queue.mjs';
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register(new URL('./sw.js', import.meta.url)).catch(error => {
+const byId = id => document.getElementById(id);
+const serviceWorker = navigator.serviceWorker;
+if (serviceWorker) {
+  const register = () => serviceWorker.register(new URL('./sw.js', import.meta.url));
+  const registration = register().catch(error => {
     console.warn('Offline setup failed:', error);
   });
+
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
+    const button = byId('check-update');
+    const feedback = byId('update-status');
+    byId('app-update').hidden = false;
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      feedback.textContent = 'Checking for updates…';
+      try {
+        const currentRegistration = (await registration) ?? await register();
+        const available = await checkForUpdate(currentRegistration);
+        feedback.textContent = available
+          ? 'Update downloaded. Close all Gatto Keys tabs and app windows, then reopen the app.'
+          : 'No update found.';
+      } catch (error) {
+        console.warn('Update check failed:', error);
+        feedback.textContent = 'Could not check for updates. Check your internet connection and try again.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
 }
 
-const byId = id => document.getElementById(id);
 const connect = byId('connect');
 const deviceChoice = byId('device-choice');
 const deviceSelect = byId('device-select');
