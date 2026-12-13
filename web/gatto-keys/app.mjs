@@ -76,8 +76,8 @@ const log = createEventLog();
 const storageKey = 'gatto-keys.profile.v1';
 const recentKey = 'gatto-keys.recent-device.v1';
 const unavailable = !window.isSecureContext
-  ? 'HTTPS required'
-  : !navigator.bluetooth ? 'Bluetooth unsupported' : '';
+  ? 'HTTPS'
+  : !navigator.bluetooth ? 'No BLE' : '';
 
 let profile = defaults;
 let session;
@@ -251,7 +251,7 @@ textForm.addEventListener('submit', event => {
     textStatus.textContent = 'Queue full. Nothing sent.';
   } else if (session === current && queueFull) {
     queueFull = false;
-    status.textContent = 'Connected';
+    status.textContent = 'Linked';
   }
   renderText();
 });
@@ -429,10 +429,10 @@ function createKeyButton({ key, fn }) {
     if (!accepted) {
       markPress?.('unsent');
       queueFull = true;
-      status.textContent = 'Queue full';
+      status.textContent = 'Full';
     } else {
       consumeModifiers();
-      if (queueFull) status.textContent = 'Connected';
+      if (queueFull) status.textContent = 'Linked';
       queueFull = false;
     }
   });
@@ -551,7 +551,7 @@ function endSession(current, message, reason) {
 
 connect.addEventListener('click', async () => {
   if (session?.queue) {
-    endSession(session, 'Disconnected', 'user-disconnect');
+    endSession(session, 'No link', 'user-disconnect');
     return;
   }
   if (session || unavailable) return;
@@ -561,7 +561,7 @@ connect.addEventListener('click', async () => {
   const useRecent = recentDevice && deviceSelect.value === 'recent';
   session = current;
   record('connection.requested', { session: current.id, source: useRecent ? 'remembered' : 'picker' });
-  renderConnection(useRecent ? 'Connecting…' : 'Choose a device…');
+  renderConnection(useRecent ? 'Linking' : 'Pick…');
   try {
     if (!useRecent) record('picker.opened', { session: current.id, showAll: showAll.checked });
     // Call requestDevice directly from this tap, before any await.
@@ -570,17 +570,17 @@ connect.addEventListener('click', async () => {
   } catch (error) {
     const noSelection = error.name === 'NotFoundError';
     record(noSelection ? 'picker.no_selection' : 'picker.failed', { session: current.id, error: error.name });
-    const message = noSelection ? 'No device selected' : 'Picker failed';
+    const message = noSelection ? 'No pick' : 'Pick err';
     endSession(current, message, noSelection ? 'no-selection' : 'picker-error');
     return;
   }
 
   if (!useRecent) record('picker.selected', { session: current.id });
   current.onDisconnect = () => {
-    endSession(current, 'Disconnected', 'device-disconnect');
+    endSession(current, 'No link', 'device-disconnect');
   };
   current.device.addEventListener('gattserverdisconnected', current.onDisconnect);
-  renderConnection('Connecting…');
+  renderConnection('Linking');
   try {
     if (!current.device.gatt) throw new Error('The selected device has no GATT server.');
     const server = await current.device.gatt.connect();
@@ -599,7 +599,7 @@ connect.addEventListener('click', async () => {
         throw error;
       }
     }, error => {
-      endSession(current, 'Write failed', 'write-failure');
+      endSession(current, 'Send err', 'write-failure');
     });
     record('connection.ready', { session: current.id });
     showRecent(current.device);
@@ -610,12 +610,12 @@ connect.addEventListener('click', async () => {
       record('device.remember_failed');
       // The last device remains available until this page closes.
     }
-    renderConnection('Connected');
+    renderConnection('Linked');
     if (byId('device-tab').getAttribute('aria-selected') === 'true') selectTab(byId('keyboard-tab'), true);
   } catch (error) {
     if (useRecent) deviceSelect.value = 'new';
     record('connection.failed', { session: current.id, error: error.name });
-    endSession(current, 'Connection failed', 'connection-error');
+    endSession(current, 'Link err', 'connection-error');
   }
 });
 
@@ -669,7 +669,7 @@ function applyProfile(next, setting, success, feedback = settingsStatus) {
   profile = next;
   if (targetChanged) {
     showRecent(undefined);
-    if (session) endSession(session, 'Target changed', 'target-changed');
+    if (session) endSession(session, 'Changed', 'target-changed');
   }
   try {
     localStorage.setItem(storageKey, JSON.stringify(profile));
@@ -717,6 +717,6 @@ showTarget();
 renderMappings();
 showLayout();
 showTickerSetting();
-renderConnection(unavailable || 'Disconnected');
+renderConnection(unavailable || 'No link');
 showLocation();
 void loadRecent(savedDevice());

@@ -14,8 +14,8 @@ jobs:
         with:
           node-version-file: .node-version
       - run: node --test tests/*.test.mjs
-      - name: Version the offline cache for this artifact
-        run: sed -i "s/__BUILD_ID__/${GITHUB_SHA}/" web/gatto-keys/sw.js
+      - name: Stamp the Git ref and offline cache
+        run: node scripts/build-info.mjs "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         with:
           name: gatto-keys-site

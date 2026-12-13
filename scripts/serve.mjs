@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
+import { localGitRef, stampBuild } from './build-info.mjs';
 
 const root = new URL('../web/gatto-keys/', import.meta.url);
 const types = new Map([
@@ -14,6 +15,7 @@ const types = new Map([
 ]);
 
 export function createPreviewServer() {
+  const ref = localGitRef();
   return createServer(async (request, response) => {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
@@ -29,7 +31,10 @@ export function createPreviewServer() {
     }
 
     try {
-      const body = await readFile(new URL(name, root));
+      const source = await readFile(new URL(name, root));
+      const body = name === 'index.html' || name === 'sw.js'
+        ? Buffer.from(stampBuild(name, source.toString('utf8'), ref))
+        : source;
       response.writeHead(200, {
         'Content-Type': type,
         'Content-Length': body.length,

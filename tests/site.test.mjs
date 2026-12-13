@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
+import { stampBuild } from '../scripts/build-info.mjs';
 
 test('both pages and every site asset resolve under a Pages project path', async () => {
   const site = new URL('../web/gatto-keys/', import.meta.url);
@@ -108,8 +109,22 @@ test('Appearance owns theme, ticker, and updates; Keyboard settings owns layout 
 
 test('the connection readout links to status explanations in Help', async () => {
   const index = await readFile(new URL('../web/gatto-keys/index.html', import.meta.url), 'utf8');
-  assert.match(index, /<p id="status" role="status"><a id="connection-status-link" href="#connection-status-help"[^>]*>Disconnected<\/a>/);
+  assert.match(index, /<p id="status" role="status"><a id="connection-status-link" href="#connection-status-help"[^>]*>No link<\/a>/);
   assert.match(index, /<h2 id="connection-status-help" tabindex="-1">Connection statuses<\/h2>/);
+  const statuses = index.match(/id="connection-status-help"[^>]*>[^<]+<\/h2>\s*<ul>([\s\S]*?)<\/ul>/)[1];
+  for (const [, label] of statuses.matchAll(/<strong>([^<]+)<\/strong>/g)) {
+    assert.ok(label.length <= 8, `Connection status is too long: ${label}`);
+  }
+});
+
+test('Help opens with the app version and the Git ref matches the offline build', async () => {
+  const site = new URL('../web/gatto-keys/', import.meta.url);
+  const index = await readFile(new URL('index.html', site), 'utf8');
+  const worker = await readFile(new URL('sw.js', site), 'utf8');
+  const ref = '0123456789abcdef0123456789abcdef01234567';
+  const help = stampBuild('index.html', index, ref).split('id="help-panel"')[1];
+  assert.match(help, /^[^>]*>\s*<header[^>]*><h1>Help<\/h1><\/header>\s*<section[^>]*>\s*<h2 id="version-heading">Version<\/h2>\s*<p><strong>\d+\.\d+\.\d+<\/strong> · Git <code id="git-ref">0123456789ab<\/code>/);
+  assert.ok(stampBuild('sw.js', worker, ref).includes('${cachePrefix}' + ref));
 });
 
 test('the send form offers four input encodings and a Base32 variant selector', async () => {

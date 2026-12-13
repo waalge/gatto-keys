@@ -78,8 +78,10 @@ is 4,096 bytes per send, counted after decoding.
 
 ## GitHub Actions and Pages
 
-The **Gatto Keys** workflow runs the same tests, versions the offline cache
-with the commit SHA, and uploads the static directory as **gatto-keys-site**.
+The **Gatto Keys** workflow runs the same tests, stamps the commit SHA into
+the Help page and the offline cache ID, and uploads the static directory as
+**gatto-keys-site**. The semver shown in Help is maintained in
+`web/gatto-keys/index.html`.
 The deploy job publishes that same artifact. The files can also be served
 as-is by any HTTPS static host; installation is from the live URL, not the
 downloaded archive.

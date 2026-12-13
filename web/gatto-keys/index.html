@@ -41,7 +41,7 @@
         </button>
       </div>
       <div class="readout">
-        <p id="status" role="status"><a id="connection-status-link" href="#connection-status-help" title="Connection status help">Disconnected</a></p>
+        <p id="status" role="status"><a id="connection-status-link" href="#connection-status-help" title="Connection status help">No link</a></p>
         <span id="indicator" data-state="disconnected" aria-hidden="true"></span>
       </div>
     </div>
@@ -200,6 +200,10 @@
 
     <section id="help-panel" class="instrument help" role="tabpanel" aria-labelledby="help-tab" tabindex="0" hidden>
       <header class="panel-header"><h1>Help</h1></header>
+      <section aria-labelledby="version-heading">
+        <h2 id="version-heading">Version</h2>
+        <p><strong>0.1.0</strong> · Git <code id="git-ref">unstamped</code></p>
+      </section>
       <ul class="tab-guide" role="list">
         <li><svg aria-hidden="true"><use href="./tab-icons.svg#device"/></svg><span><strong>Device</strong> — Connect or configure a BLE device.</span></li>
         <li><svg aria-hidden="true"><use href="./tab-icons.svg#keyboard"/></svg><span><strong>Keyboard</strong> — Tap a key to send it.</span></li>
@@ -216,18 +220,18 @@
       <p>Open the HTTPS site in Android Chrome and turn on Bluetooth. In <strong>Device</strong>, tap the Bluetooth icon and choose your receiver. No pairing in Android Settings needed. Once connected, the keyboard opens and each tap sends immediately.</p>
       <h2 id="connection-status-help" tabindex="-1">Connection statuses</h2>
       <ul>
-        <li><strong>Disconnected</strong> — No active connection. Any pending sends were cleared. Tap the Bluetooth icon to connect.</li>
-        <li><strong>Choose a device…</strong> — Select your receiver in the browser’s picker.</li>
-        <li><strong>Connecting…</strong> — The app is opening the Bluetooth connection and checking the target.</li>
-        <li><strong>Connected</strong> — The receiver is ready for keys and text.</li>
-        <li><strong>No device selected</strong> — The picker closed without a selection. Open it again to try.</li>
-        <li><strong>Picker failed</strong> — Check that Bluetooth is on and the browser has Nearby Devices permission.</li>
-        <li><strong>Connection failed</strong> — Make sure the receiver is nearby and free to connect, and check the target UUIDs.</li>
-        <li><strong>Queue full</strong> — The last tap wasn’t sent. Wait for pending sends, then tap again.</li>
-        <li><strong>Write failed</strong> — A send wasn’t confirmed and pending sends were cleared. Reconnect to continue.</li>
-        <li><strong>Target changed</strong> — Reconnect to use the new Bluetooth UUIDs.</li>
-        <li><strong>HTTPS required</strong> — Open the HTTPS site to use Bluetooth.</li>
-        <li><strong>Bluetooth unsupported</strong> — Use a browser with Web Bluetooth, such as Android Chrome.</li>
+        <li><strong>No link</strong> — No active connection. Any pending sends were cleared. Tap the Bluetooth icon to connect.</li>
+        <li><strong>Pick…</strong> — Select your receiver in the browser’s picker.</li>
+        <li><strong>Linking</strong> — The app is opening the Bluetooth connection and checking the target.</li>
+        <li><strong>Linked</strong> — The receiver is ready for keys and text.</li>
+        <li><strong>No pick</strong> — The picker closed without a selection. Open it again to try.</li>
+        <li><strong>Pick err</strong> — The picker failed to open. Check Bluetooth and the browser’s Nearby Devices permission.</li>
+        <li><strong>Link err</strong> — The connection failed. Make sure the receiver is nearby and free to connect, and check the target UUIDs.</li>
+        <li><strong>Full</strong> — The send queue is full. The last tap wasn’t sent; wait for pending sends before trying again.</li>
+        <li><strong>Send err</strong> — A send wasn’t confirmed and pending sends were cleared. Reconnect to continue.</li>
+        <li><strong>Changed</strong> — Reconnect to use the new Bluetooth UUIDs.</li>
+        <li><strong>HTTPS</strong> — Open the HTTPS site to use Bluetooth.</li>
+        <li><strong>No BLE</strong> — Use a browser with Web Bluetooth, such as Android Chrome.</li>
       </ul>
       <h2>Install on your phone</h2>
       <p>In Android Chrome, open the menu and choose <strong>Add to Home screen → Install</strong>. After the first online visit, the app can open offline. Sending keys still requires a Bluetooth connection to your receiver.</p>
