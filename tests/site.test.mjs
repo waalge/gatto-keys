@@ -37,9 +37,12 @@ test('both pages and every site asset resolve under a Pages project path', async
         await visit(reference, url);
       }
       const css = await readFile(new URL('style.css', site), 'utf8');
-      const pageColor = css.match(/--page: (#\w+);/)[1];
+      const pageColor = css.match(/:root\[data-theme="dark"\]\s*\{[^}]*--page: (#\w+);/)[1];
       assert.equal(manifest.theme_color, pageColor);
       assert.equal(manifest.background_color, pageColor);
+      const index = await readFile(new URL('index.html', site), 'utf8');
+      assert.match(index, /<html[^>]*\bdata-theme="dark"/);
+      assert.equal(index.match(/<meta name="theme-color" content="([^"]+)">/)[1], pageColor);
       const launchIcons = manifest.icons.filter(icon => !icon.purpose || icon.purpose === 'any');
       assert.deepEqual(launchIcons.map(icon => icon.sizes), ['192x192', '512x512']);
       for (const icon of manifest.icons) {
@@ -59,6 +62,7 @@ test('both pages and every site asset resolve under a Pages project path', async
   assert.match(help, /http-equiv="refresh" content="0; url=\.\/#help"/);
   const index = await readFile(new URL('index.html', site), 'utf8');
   assert.match(index, /rel="manifest" href="\.\/manifest\.webmanifest"/);
+  assert.match(index, /name="viewport"[^>]*\bviewport-fit=cover\b/);
   const labels = [...index.matchAll(/role="tab" aria-label="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(labels, ['Device', 'Keyboard', 'Text', 'Log', 'Settings', 'Help']);
   assert.match(index, /id="help-panel"[^>]*aria-labelledby="help-tab"/);

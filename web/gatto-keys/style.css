@@ -57,7 +57,15 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-.shell { max-width: 45rem; margin: auto; padding: .5rem clamp(.375rem, 2.5vw, 1rem) 2rem; }
+.shell {
+  --gutter: clamp(.375rem, 2.5vw, 1rem);
+  max-width: 45rem;
+  margin: auto;
+  padding: calc(.5rem + env(safe-area-inset-top, 0px))
+           max(var(--gutter), env(safe-area-inset-right, 0px))
+           calc(2rem + env(safe-area-inset-bottom, 0px))
+           max(var(--gutter), env(safe-area-inset-left, 0px));
+}
 h2 { font-size: 1.125rem; margin: 1em 0 .4em; }
 a { color: var(--link); text-underline-offset: .2em; }
 button, input, select, textarea { font: inherit; color: inherit; }
