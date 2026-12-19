@@ -27,6 +27,31 @@ test('top-level headings have consistent positions and repeat the navigation ico
   }
 });
 
+test('settings ends with the build revision', async ({ page }) => {
+  await page.goto('?demo#/settings');
+  const settings = page.getByLabel('Settings', { exact: true });
+  await expect(settings.locator('p:last-child')).toContainText('Git version:');
+  await expect(settings.locator('p:last-child code')).not.toBeEmpty();
+});
+
+test('settings can refresh and remove saved app data without touching other data', async ({ page }) => {
+  await page.goto('#/settings');
+  await page.evaluate(() => {
+    localStorage.setItem('gatto.device-manager.selected.names', '{"id":"name"}');
+    localStorage.setItem('unrelated', 'keep');
+  });
+  page.once('dialog', dialog => dialog.dismiss());
+  await page.getByRole('button', { name: 'Remove all data' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('gatto.device-manager.selected.names'))).not.toBeNull();
+  page.once('dialog', dialog => dialog.accept());
+  await Promise.all([page.waitForLoadState('load'), page.getByRole('button', { name: 'Remove all data' }).click()]);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('gatto.device-manager.selected.names'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('unrelated'))).toBe('keep');
+  await page.getByRole('button', { name: 'Force refresh' }).click();
+  await expect(page).toHaveURL(/_refresh=\d+/);
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+});
+
 test('hash routes are shareable and scanner results remain transient', async ({ page }) => {
   await page.goto('?demo#/scan');
   await expect(page.getByRole('heading', { name: 'Scan settings' })).toBeVisible();
