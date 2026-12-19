@@ -90,8 +90,12 @@ test('label and action rows align at both edges on narrow and wide screens', asy
     expect(actions!.x + actions!.width).toBeCloseTo(rowBounds!.x + rowBounds!.width, 1);
     await page.getByRole('link', { name: 'Devices', exact: true }).last().click();
     const device = page.locator('.device-list li').first();
+    await expect(device).toBeVisible();
+    await expect(device.getByRole('button')).toBeVisible();
     const deviceBounds = await device.boundingBox();
     const action = await device.getByRole('button').boundingBox();
+    expect(deviceBounds).not.toBeNull();
+    expect(action).not.toBeNull();
     expect(action!.x + action!.width).toBeCloseTo(deviceBounds!.x + deviceBounds!.width, 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }

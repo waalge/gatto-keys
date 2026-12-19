@@ -14,11 +14,11 @@ npm run dev
 Open **http://localhost:5173/?demo** for simulated peripherals, or remove `?demo` to use Web Bluetooth. In demo mode, choose a device from the simulated picker or cancel; selection follows the same connect and inspect flow without accessing Bluetooth or saving preferences. The Devices page also offers a separate demo byte-session lab. Vite serves live updates; only production builds register a service worker. For a phone test, use a trusted HTTPS host or an Android USB port forward to loopback; plain HTTP at a LAN IP is not sufficient for Web Bluetooth.
 
 ```sh
-npm run check                       # registry drift, unit tests, typecheck, build
-npm run test:browser                # production preview, simulated GATT and offline reload
+npm run check                       # registry, unit tests, typecheck, build, and browser tests
+npm run test:browser                # browser tests only, against the existing production build
 ```
 
-On Linux, `nix develop` supplies Chromium and sets `CHROMIUM_PATH` for Playwright. Outside that shell (including on macOS), install Playwright's browser with `npx playwright install --only-shell chromium` or set `CHROMIUM_PATH` to a compatible Chromium executable.
+On Linux, `nix develop` supplies Chromium and sets `CHROMIUM_PATH` for Playwright. Outside that shell (including on macOS), install Playwright's browser with `npx playwright install --only-shell chromium` or set `CHROMIUM_PATH` to a compatible Chromium executable. CI installs Playwright's headless Chromium with `npx playwright install --with-deps --only-shell chromium` and runs `npm run check` with `CI=true`; using the Nix Chromium locally does not exactly reproduce CI's browser or OS.
 
 ## Inspecting devices
 
