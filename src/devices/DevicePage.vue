@@ -16,7 +16,6 @@ import { useSessions, connect, disconnect, gattRun, subscribeOf, inspect, revoke
 import { useDeviceDirectory, nameOf, rename, knownServices, selectedDevice } from './directory.ts';
 import { useWatch, watchAdvertisements } from './watch.ts';
 import { selecting, extra } from './scan.ts';
-import { suggestionsForName, suggestionsForServices } from '../custom-registry.mjs';
 
 const { runtimes, managing } = useSessions();
 const { devices, names } = useDeviceDirectory();
@@ -62,22 +61,6 @@ const pageDevice = computed<Device | null>(() => {
 function serviceParts(entry: { service: { uuid: string } }) { return labelParts(entry.service.uuid, 'service'); }
 function serviceHref(entry: { service: { uuid: string } }) { return `#/registry/${encodeURIComponent(serviceParts(entry).uuid)}`; }
 const name = computed(() => pageDevice.value ? nameOf(pageDevice.value) : nameById(route.value!));
-// Use only the browser-reported name and services discovered in this session,
-// not the editable pretty name or manually remembered associations.
-const suggestions = computed(() => {
-  const discovered = pageRuntime.value?.tree.map(entry => entry.service.uuid) ?? [];
-  const byName = suggestionsForName(pageDevice.value?.name ?? '');
-  const byService = suggestionsForServices(discovered);
-  const matches = new Map<string, { suggestion: (typeof byName)[number]; nameMatch: boolean; serviceUuids: string[] }>();
-  for (const suggestion of byName) matches.set(suggestion.id, { suggestion, nameMatch: true, serviceUuids: [] });
-  for (const suggestion of byService) {
-    const match = matches.get(suggestion.id) ?? { suggestion, nameMatch: false, serviceUuids: [] };
-    const serviceIds = new Set(suggestion.services.map((uuid: string) => uuid.toLowerCase()));
-    match.serviceUuids = [...new Set(discovered.filter(uuid => serviceIds.has(uuid.toLowerCase())).map(uuid => uuid.toLowerCase()))];
-    matches.set(suggestion.id, match);
-  }
-  return [...matches.values()];
-});
 function requestKnownAccess() {
   if (!rememberedServices.value.length) return;
   extra.value = [extra.value.trim(), ...rememberedServices.value].filter(Boolean).join(', ');
@@ -128,23 +111,6 @@ function pageSubscription(delta: number) { if (pageRuntime.value) adjustSubscrip
       <button v-if="rememberedServices.length" type="button" @click="knownServices.clear(route!)">Clear known services</button>
       <button v-if="rememberedServices.length" type="button" @click="requestKnownAccess">Request access to known services</button>
       <p v-if="rememberedServices.length" class="muted">Review the optional access request in scan settings, then choose a device in the browser. This does not guarantee access to these services.</p>
-      <p v-if="!suggestions.length" class="muted">No registry match identified. Unrequested or browser-restricted services may not be visible.</p>
-      <div v-if="suggestions.length" aria-labelledby="suggestions-heading">
-        <h3 id="suggestions-heading">Possible registry matches</h3>
-        <p class="muted">Name matches and discovered service UUID matches are suggestions, not proof of device identity, compatibility, or availability of other services. Add only the services you want to remember.</p>
-        <section v-for="match in suggestions" :key="match.suggestion.id">
-          <h4>{{ match.suggestion.name }}</h4>
-          <p v-if="match.nameMatch">Evidence: browser-reported name matches a registry alias.</p>
-          <p v-if="match.serviceUuids.length">Evidence: discovered service UUID<span v-if="match.serviceUuids.length !== 1">s</span>: <code v-for="uuid in match.serviceUuids" :key="uuid">{{ uuid }} </code></p>
-          <p>Source: <a :href="match.suggestion.sourceUrl" target="_blank" rel="noopener noreferrer">{{ match.suggestion.source }}</a></p>
-          <ul>
-            <li v-for="service in match.suggestion.services" :key="service">
-              <code>{{ service }}</code>
-              <button type="button" :disabled="rememberedServices.includes(service)" @click="rememberService(service)">Add to known services</button>
-            </li>
-          </ul>
-        </section>
-      </div>
     </section>
     <template v-if="pageDevice">
       <section class="device-section" aria-labelledby="info-heading">

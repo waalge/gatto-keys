@@ -4,7 +4,6 @@ import PageHead from '../components/PageHead.vue';
 import { labelParts, properties, type Device } from '../bluetooth.ts';
 import { wizardRoute } from '../route.ts';
 import { run } from '../stores/error.ts';
-import { suggestionsForName, suggestionsForServices } from '../custom-registry.mjs';
 import { knownServices, nameOf, selectedDevice, useDeviceDirectory } from './directory.ts';
 import { connect, inspect, useSessions } from './sessions.ts';
 import { extra } from './scan.ts';
@@ -21,11 +20,6 @@ const device = computed<Device | undefined>(() => {
     ?? runtime.value?.session.device ?? devices.value.find(item => item.id === id);
 });
 const remembered = computed(() => wizardRoute.value ? knownServices.list(wizardRoute.value) : []);
-const suggestions = computed(() => {
-  const byName = suggestionsForName(device.value?.name ?? '');
-  const byService = suggestionsForServices(runtime.value?.tree.map(item => item.service.uuid) ?? []);
-  return [...new Map([...byName, ...byService].map(item => [item.id, item])).values()];
-});
 watch(wizardRoute, () => { step.value = 0; draft.value = ''; error.value = ''; });
 function add(value: string) {
   if (!wizardRoute.value) return;
@@ -54,12 +48,6 @@ function back() {
       <section v-if="step === 0" class="device-section">
         <h2>Identify and prepare</h2>
         <p>Browser-reported name: {{ device.name || 'Not available' }}. A name or matching service is a hint, not proof of identity.</p>
-        <p v-if="!suggestions.length" class="muted">No matching device profile found. You can still connect and inspect accessible services.</p>
-        <div v-for="suggestion in suggestions" :key="suggestion.id">
-          <h3>Possible match: {{ suggestion.name }}</h3>
-          <p>Source: <a :href="suggestion.sourceUrl" target="_blank" rel="noopener noreferrer">{{ suggestion.source }}</a>. This is a suggestion, not proof that these services are present.</p>
-          <ul><li v-for="service in suggestion.services" :key="service"><code>{{ service }}</code> <button type="button" :disabled="remembered.includes(service)" @click="add(service)">Remember service</button></li></ul>
-        </div>
         <form @submit.prevent="add(draft)">
           <label>Known service UUID <input v-model="draft" placeholder="e.g. 180f or a custom UUID" spellcheck="false"></label>
           <button type="submit">Remember service</button>

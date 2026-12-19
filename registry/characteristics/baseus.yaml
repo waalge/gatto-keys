@@ -1,0 +1,7 @@
+# Roles reported by baseus-desktop, not proof of protocol compatibility.
+source: https://github.com/elaxptr/baseus-desktop/blob/afa90bd436273d9e75af175b10a7871f35b1fb62/crates/baseus-protocol/src/types.rs
+uuids:
+  - uuid: ee684b1a-1e9b-ed3e-ee55-f894667e92ac
+    name: Baseus BLE write characteristic
+  - uuid: 654b749c-e37f-ae1f-ebab-40ca133e3690
+    name: Baseus BLE notify characteristic

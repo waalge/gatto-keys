@@ -1,4 +1,4 @@
-import assigned from './assigned-numbers.mjs';
+import assigned, { registryEntries } from './assigned-numbers.mjs';
 
 const base = '-0000-1000-8000-00805f9b34fb';
 export const key = 'gatto.device-manager.selected';
@@ -55,9 +55,8 @@ export function uuid(input: string) {
 
 export function lookup(value: string, kind: Kind) {
   const normalized = uuid(value);
-  if (!normalized.startsWith('0000') || !normalized.endsWith(base)) return undefined;
-  const short = normalized.slice(4, 8);
-  return numbers[kind][short] ?? (kind === 'service' ? numbers.member[short] : undefined);
+  const matches = registryEntries.filter(row => row.kind === kind && row.uuid === normalized);
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 export function describe(input: string | number, kind: Kind) {
@@ -69,14 +68,9 @@ export function describe(input: string | number, kind: Kind) {
 // Title-first labelling: pretty name for the summary, technical reference
 // (id + uuid) revealed on expansion, known = an assigned-numbers entry exists.
 // Reverse lookup: the assigned-numbers entry (if any) for a UUID value.
-export function findNumber(value: string) {
+export function findNumbers(value: string) {
   const target = uuid(value);
-  for (const kind of Object.keys(numbers) as Kind[]) {
-    for (const [short, row] of Object.entries(numbers[kind])) {
-      if (uuid(short) === target) return { kind, short, name: row.name, id: row.id, uuid: target };
-    }
-  }
-  return null;
+  return registryEntries.filter(row => row.uuid === target).map(row => ({ ...row, kind: row.kind as Kind, short: row.sig ? target.slice(4, 8) : undefined }));
 }
 
 export function labelParts(input: string | number, kind: Kind) {
@@ -88,7 +82,7 @@ export function labelParts(input: string | number, kind: Kind) {
 export function chooserOptions({ filter = '', extra = '', standard = false } = {}): RequestDeviceOptions {
   const services = filter.split(/[\s,]+/).filter(Boolean).map(uuid);
   const optional = extra.split(/[\s,]+/).filter(Boolean).map(uuid);
-  if (standard) optional.push(...Object.keys(assigned.service).map(uuid));
+  if (standard) optional.push(...registryEntries.filter(row => row.kind === 'service' && row.sig).map(row => row.uuid));
   // A UUID in another OR filter is not a grant if only this device's filter matches.
   const optionalServices = [...new Set(optional)];
   return {

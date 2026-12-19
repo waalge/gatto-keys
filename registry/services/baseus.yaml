@@ -1,0 +1,5 @@
+# Third-party evidence, not proof of device compatibility. EP10 is unconfirmed.
+source: https://github.com/elaxptr/baseus-desktop/blob/afa90bd436273d9e75af175b10a7871f35b1fb62/crates/baseus-protocol/src/types.rs
+uuids:
+  - uuid: 53527aa4-29f7-ae11-4e74-997334782568
+    name: Baseus shared BLE control service

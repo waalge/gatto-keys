@@ -15,8 +15,11 @@ test('normalizes UUIDs and preserves SIG distinctions', () => {
   assert.equal(lookup('180f', 'service').id, 'org.bluetooth.service.battery_service');
   assert.equal(lookup('2a19', 'characteristic').name, 'Battery Level');
   assert.equal(lookup('2901', 'descriptor').name, 'Characteristic User Description');
-  assert.equal(lookup('2800', 'declaration').name, 'Primary Service');
-  assert.ok(lookup('feff', 'service')?.name);
+  const service = '53527aa4-29f7-ae11-4e74-997334782568';
+  const write = 'ee684b1a-1e9b-ed3e-ee55-f894667e92ac';
+  assert.equal(lookup(service, 'service').name, 'Baseus shared BLE control service');
+  assert.equal(lookup(write, 'characteristic').name, 'Baseus BLE write characteristic');
+  assert.equal(lookup(write, 'service'), undefined);
   assert.equal(lookup(custom, 'service'), undefined);
   assert.throws(() => uuid('bad'));
 });
