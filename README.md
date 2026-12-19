@@ -1,103 +1,35 @@
-# Gatto Keys
+# Gatto Device Manager
 
-Gatto Keys is a static keyboard for BLE peripherals that accept GATT writes
-with response. The page shows the controls; the phone sends the bytes
-straight to the peripheral. No build step, backend, or Android app is required.
+A Vue 3 + TypeScript PWA for inspecting BLE peripherals through Web Bluetooth. The [original keyboard app](archive/gatto-keys/) is archived as a runnable reference; the [proposal](PROPOSAL.md) covers subsequent encrypted transport and app I/O.
 
-## Check and preview locally
+## Local feedback
 
-From the repository root, enter the Nix development shell with `nix develop`,
-or use the Node version pinned in `.node-version`. No `npm install` is needed.
-If the flake files are still untracked in Git, use `nix develop path:.`.
+Use the Node version in `.node-version` or the repository's `nix develop` shell.
 
 ```sh
-node --test tests/*.test.mjs
-node scripts/serve.mjs
+npm ci
+npm run dev
 ```
 
-Open `http://127.0.0.1:8080/` on the machine running the server. The Node
-preview serves only the static site and listens only on loopback. The tests
-check profile validation, key mapping, BLE chooser/discovery options, ordered
-writes (including overflow, disconnect, and write failure), both pages and
-their PWA assets at a simulated GitHub Pages project path, and the local
-preview server. If the service worker serves stale files while developing,
-enable **Bypass for network** in DevTools → Application → Service Workers.
+Open **http://localhost:5173/?demo** for a simulated peripheral, or remove `?demo` to try hardware. The demo exercises the same Vue UI and connection controller without touching Bluetooth or saving preferences. Vite serves live updates; only production builds register a service worker. For a phone test, use a trusted HTTPS host or an Android USB port forward to loopback; plain HTTP at a LAN IP is not sufficient for Web Bluetooth.
 
-## Keyboard layouts
-
-The default US QWERTY preset uses a compact phone layout. The main layer
-keeps comma and full stop; tap **?123** for numbers and punctuation or
-**ABC** to go back. Navigation and control keys sit above the typing rows.
-Tap **Fn** to toggle F1–F12. **Ctrl** and **Alt** send nothing
-on their own and apply to the next key: Ctrl sends ASCII control
-codes for compatible characters and Alt prefixes Esc. These are terminal
-bytes, not HID reports. Under **Keyboard settings → Key mappings**, every
-sendable key is listed in ascending byte order, including Ctrl combinations
-like `Ctrl+C`. Edit a row to send up to 20 hex bytes for that key or
-combination, or reset it to the default. **Reset** beside Key mappings
-restores every mapping without changing the other settings. Theme and ticker
-options are in the separate **Appearance** tab. The old Standard and
-Thumb layouts have been removed; saved
-profiles switch to the new layout without losing their other settings.
-
-To add a preset in source, add an entry to `web/gatto-keys/layouts.mjs`
-with a unique ID, a `label`, and `rows` in display order. A row slot is
-a key ID or `[keyId, width, fnKeyId]`, where `width` defaults to `1`
-and `fnKeyId` is an optional replacement for the Fn layer. Optional
-`navigation` and `controls` rows go above the typing rows. Provide
-`symbols` for alternate typing rows and put `Symbols` in the shared
-`bottom` row to let users switch. For example:
-
-```js
-navigation: {
-  label: 'Navigation and editing',
-  navigation: ['Home', 'End', 'PageUp', 'PageDown'],
-  controls: ['Escape', 'Fn', ['Delete', 1, 'Insert']],
-  rows: [['ArrowLeft', 'ArrowRight']],
-  bottom: [['Space', 3], 'Enter'],
-},
+```sh
+npm run check                       # registry drift, unit tests, typecheck, build
+npx playwright install --only-shell chromium  # first time, or set CHROMIUM_PATH
+npm run test:browser                # production preview, simulated GATT and offline reload
 ```
 
-Use the IDs from `web/gatto-keys/keys.mjs`, which also holds legends,
-shifted characters, and default control bytes. Include `Shift` wherever
-you want a Shift button. New presets appear in the layout picker under
-**Keyboard settings**; no renderer or CSS changes are needed.
+## Inspecting devices
 
-## Send text or encoded bytes
+- **Choose:** filter by an advertised service UUID, browse all browser-visible devices, or request access to additional services without filtering. The app shows the exact request. The browser retains control of the chooser and grants.
+- **Connect:** see the browser ID, permitted devices, and connection state. Reconnect manually or opt in to one attempt on page open. Clearing the local choice is separate from revoking a grant. There is no background reconnect.
+- **Inspect:** see primary services, characteristic properties, descriptors, raw reads/writes, and updates. Advertisement watching is separate and only shown as available when the selected device exposes the Web Bluetooth API for it. The app cannot enumerate nearby radios, Bluetooth Classic devices, or arbitrary GATT services the browser has not granted. It does not display BLE packet captures, operating-system bonds, or a complete GATT database.
+- **Look up:** services, member service UUIDs, characteristics, descriptors, and declarations come from [pinned Bluetooth SIG YAML files](registry/README.md), not a hand-maintained name table. Unassigned or custom UUIDs are shown as-is. Names describe assignments, not what a particular device advertises or exposes. Registry entries show available characteristic value definitions from the pinned GATT Specification Supplement and link to specifications; not every entry has a definition.
 
-In the **Paste** tab, choose an input encoding before sending:
+Pages have shareable hash URLs: `#/devices`, `#/scan` (scan settings only), `#/device/<encoded-id>`, `#/registry`, `#/registry/<uuid>`, `#/activity`, and `#/settings`. Scan results are transient and are not restored by a URL or reload.
 
-- **Text** sends UTF-8 as typed, without adding a newline.
-- **b16** decodes pairs of hex digits, accepting upper or lower case.
-- **b32** decodes standard Base32, Base32hex, or Crockford Base32 without a checksum.
-- **b64** decodes standard or URL-safe Base64, with or without padding.
+The Vue components live in `src/`. The Bluetooth types, session logic, registry lookup, and demo are framework-independent modules alongside them. The manager does not yet implement QR enrollment, encrypted app transport, or a device-specific message protocol.
 
-Encoded modes ignore whitespace and send the decoded bytes, not the pasted
-characters. Invalid input is rejected on Send; nothing is queued. The limit
-is 4,096 bytes per send, counted after decoding.
+## CI and deployment
 
-## GitHub Actions and Pages
-
-The **Gatto Keys** workflow runs the same tests, stamps the commit SHA into
-the Help page and the offline cache ID, and uploads the static directory as
-**gatto-keys-site**. The semver shown in Help is maintained in
-`web/gatto-keys/index.html`.
-The deploy job publishes that same artifact. The files can also be served
-as-is by any HTTPS static host; installation is from the live URL, not the
-downloaded archive.
-
-When ready to publish, the repository owner can select **Settings → Pages →
-Build and deployment → Source → GitHub Actions**. Then push to the default
-branch or run **Gatto Keys** manually from **Actions** on that branch.
-Deployment requires passing tests and is skipped for pull requests,
-non-default branches, and repositories without Pages enabled.
-
-Open the HTTPS URL from **Settings → Pages** (for this repository:
-`https://waalge.github.io/gatto-keys/`) in Android Chrome. Choose
-**⋮ → Add to Home screen → Install**. After a successful first online
-load, the app can open without internet access. Sending keys still
-requires a compatible BLE receiver and a browser that supports Web
-Bluetooth; installing the PWA does not add Bluetooth support to browsers
-that lack it. In the installed app, use **Appearance → Check for
-updates**. If an update is downloaded, close all open Gatto Keys tabs and
-app windows, then reopen the app to use the new version.
+Each branch push and PR checks the registry, tests and builds, then runs browser smoke tests against that build. Superseded checks for the same ref are cancelled. Passing runs upload a static `device-manager-site` artifact. With Pages configured for GitHub Actions, only successful default-branch runs publish to Pages. Builds use relative asset URLs and support project paths. Nothing on this branch deploys over the existing default-branch site before merge.

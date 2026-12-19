@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import PageHead from '../components/PageHead.vue';
+import InlineHelp from '../components/InlineHelp.vue';
+import DeviceRow from '../components/DeviceRow.vue';
+import { adapter, demo } from '../adapter.ts';
+import { useScan, scanNext, scan, pickById, requestError, options } from './scan.ts';
+import { nameOf } from './directory.ts';
+defineEmits<{ back: [] }>();
+
+const { filter, extra, standard, scanPage, scanning, selecting, hits } = useScan();
+const hitRows = computed(() => hits.value.map(hit => ({ id: hit.id, name: nameOf(hit) })));
+function pick(event: MouseEvent, id: string) { event.preventDefault(); pickById(id); }
+const optionsJson = computed(() => options.value ? JSON.stringify(options.value, null, 2) : '');
+</script>
+
+<template>
+  <section class="instrument" aria-label="Scan">
+    <PageHead :title="scanPage ? 'Scan' : 'Scan settings'" back-label="Devices" @back="$emit('back')">
+      <template #actions>
+        <button v-if="!scanPage" class="icon-button" aria-label="Scan" title="Scan" :disabled="!!requestError" @click="scanNext">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+        <button v-else-if="demo && scanning" class="icon-button" aria-label="Stop scanning" title="Stop scanning" @click="scan()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="6" height="6"/></svg>
+        </button>
+        <button v-else class="primary icon-button" :aria-label="demo ? 'Scan again' : 'Open chooser'" :title="demo ? 'Scan again' : 'Open chooser'"
+          :disabled="!adapter || selecting || !!requestError" @click="scan()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1.6"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+        </button>
+      </template>
+    </PageHead>
+    <form @submit.prevent="scanPage ? scan() : scanNext()">
+      <template v-if="!scanPage">
+        <p v-if="requestError" role="alert">{{ requestError }}</p>
+        <section class="scan-options">
+          <h2>Service access</h2>
+          <InlineHelp label="Service access"><p>Service UUID filters limit which devices appear in the chooser. Additional access requests permission for services without filtering devices by them. Request the services you need before selecting a device.</p></InlineHelp>
+          <label>Service UUID filters <input v-model="filter" placeholder="e.g. 180f" spellcheck="false"></label>
+          <label>Additional access <input v-model="extra" placeholder="e.g. 180a or a custom UUID" spellcheck="false"></label>
+        </section>
+        <label class="check"><input v-model="standard" type="checkbox" class="toggle" role="switch"> All standard SIG GATT services</label>
+        <details><summary>Chooser request</summary><pre>{{ requestError || optionsJson }}</pre></details>
+      </template>
+      <template v-else>
+        <ol v-if="demo && hitRows.length" class="device-list">
+          <li v-for="hit in hitRows" :key="hit.id">
+            <DeviceRow href="#" :name="hit.name" :id="hit.id" @navigate="pick($event, hit.id)" />
+          </li>
+        </ol>
+      </template>
+    </form>
+  </section>
+</template>
