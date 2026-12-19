@@ -58,7 +58,7 @@ function reuseServices() {
                 <option v-for="device in knownDeviceRows" :key="device.id" :value="device.id">{{ nameOf(device) }} ({{ device.id }})</option>
               </select>
             </label>
-            <button type="button" aria-label="Add known services to additional access" :disabled="!selectedServices.length" @click="reuseServices">Add</button>
+            <button type="button" aria-label="Add known services" :disabled="!selectedServices.length" @click="reuseServices">Add</button>
             <p class="muted">This requests optional access without filtering the chooser; it does not guarantee a browser grant or that the selected device exposes these services.</p>
           </div>
         </section>

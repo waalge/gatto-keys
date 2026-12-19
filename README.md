@@ -15,9 +15,10 @@ Open **http://localhost:5173/?demo** for a simulated peripheral, or remove `?dem
 
 ```sh
 npm run check                       # registry drift, unit tests, typecheck, build
-npx playwright install --only-shell chromium  # first time, or set CHROMIUM_PATH
 npm run test:browser                # production preview, simulated GATT and offline reload
 ```
+
+On Linux, `nix develop` supplies Chromium and sets `CHROMIUM_PATH` for Playwright. Outside that shell (including on macOS), install Playwright's browser with `npx playwright install --only-shell chromium` or set `CHROMIUM_PATH` to a compatible Chromium executable.
 
 ## Inspecting devices
 

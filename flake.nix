@@ -12,9 +12,12 @@
     ] (system:
       let pkgs = nixpkgs.legacyPackages.${system};
       in {
-        default = pkgs.mkShellNoCC {
-          packages = [ pkgs.nodejs_24 ];
-        };
+        default = pkgs.mkShellNoCC ({
+          packages = [ pkgs.nodejs_24 ] ++ nixpkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.chromium ];
+        } // nixpkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
+          CHROMIUM_PATH = nixpkgs.lib.getExe pkgs.chromium;
+          FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+        });
       });
   };
 }

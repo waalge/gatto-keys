@@ -26,7 +26,7 @@ test('manage device associations and explicitly reuse them as optional access', 
   await page.getByRole('switch', { name: 'All standard SIG GATT services' }).uncheck();
   await page.getByLabel('Additional access').fill('180a');
   await page.getByLabel('Reuse known services for device').selectOption('a');
-  await page.getByRole('button', { name: 'Add known services to additional access' }).click();
+  await page.getByRole('button', { name: 'Add known services' }).click();
   await expect(page.getByLabel('Additional access')).toHaveValue(`180a, ${battery}`);
   await page.getByText('Chooser request').click();
   await expect(page.locator('pre')).toContainText(battery);
