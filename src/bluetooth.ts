@@ -121,6 +121,18 @@ export async function discover(server: Server, active = () => true) {
   return tree;
 }
 
+// Serialize notification transitions even across sessions that reuse a characteristic.
+const notificationQueues = new WeakMap<Characteristic, Promise<void>>();
+const notificationOwners = new WeakMap<Characteristic, object>();
+function notificationOperation<T>(characteristic: Characteristic, operation: () => Promise<T>): Promise<T> {
+  const previous = notificationQueues.get(characteristic) ?? Promise.resolve();
+  const result = previous.then(operation);
+  const settled = result.then(() => {}, () => {});
+  notificationQueues.set(characteristic, settled);
+  void settled.then(() => { if (notificationQueues.get(characteristic) === settled) notificationQueues.delete(characteristic); });
+  return result;
+}
+
 export class DeviceSession {
   device: Device | null = null;
   state: State = 'idle';
@@ -198,23 +210,62 @@ export class DeviceSession {
   async subscribe(characteristic: Characteristic, listener: EventListener) {
     if (!this.server) throw new Error('Connect to a device first.');
     if (!characteristic.startNotifications || !characteristic.stopNotifications) throw new Error('Subscriptions are unavailable.');
+    if (notificationOwners.has(characteristic)) throw new Error('A subscription is already active or pending.');
     const epoch = this.#epoch;
+    const owner = {};
+    notificationOwners.set(characteristic, owner);
     const event = 'characteristicvaluechanged';
-    const cleanup = () => characteristic.removeEventListener(event, listener);
-    this.#cleanup.add(cleanup);
-    characteristic.addEventListener(event, listener);
+    // A wrapper ensures an old cleanup cannot remove a replacement's listener.
+    const handler: EventListener = event => listener(event);
+    let active = false;
+    const cleanup = () => {
+      characteristic.removeEventListener(event, handler);
+      if (notificationOwners.get(characteristic) === owner) notificationOwners.delete(characteristic);
+      this.#cleanup.delete(invalidate);
+    };
+    const invalidate = () => {
+      if (active) {
+        active = false;
+        void notificationOperation(characteristic, async () => {
+          try { await characteristic.stopNotifications!(); } catch { /* already disconnected */ }
+        });
+      }
+      cleanup();
+    };
+    this.#cleanup.add(invalidate);
+    characteristic.addEventListener(event, handler);
     try {
-      await characteristic.startNotifications();
-      if (epoch !== this.#epoch) return null;
+      const started = await notificationOperation(characteristic, async () => {
+        if (epoch !== this.#epoch) return false;
+        await characteristic.startNotifications!();
+        if (epoch !== this.#epoch) {
+          // The start may have taken effect after disconnect; finish its teardown
+          // before a replacement is allowed to start. Disconnect can make stop fail.
+          try { await characteristic.stopNotifications!(); } catch { /* already disconnected */ }
+          return false;
+        }
+        active = true;
+        return true;
+      });
+      if (!started || epoch !== this.#epoch) { cleanup(); return null; }
     } catch (error) {
       cleanup();
-      this.#cleanup.delete(cleanup);
       throw error;
     }
+    let stopped = false;
     return async () => {
-      if (epoch === this.#epoch) await characteristic.stopNotifications?.();
-      cleanup();
-      this.#cleanup.delete(cleanup);
+      if (stopped) return;
+      stopped = true;
+      try {
+        await notificationOperation(characteristic, async () => {
+          if (active && epoch === this.#epoch && notificationOwners.get(characteristic) === owner) {
+            active = false;
+            await characteristic.stopNotifications!();
+          }
+        });
+      } finally {
+        cleanup();
+      }
     };
   }
 }

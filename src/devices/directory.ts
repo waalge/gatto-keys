@@ -17,6 +17,18 @@ export interface CacheEntry { id: string; name?: string; lastConnected?: number 
 const devices = shallowRef<Device[]>([]);
 // Retain the chooser result even in browsers without getDevices().
 export const selectedDevice = shallowRef<Device | null>(null);
+const selectedHandles = new Map<string, Device>();
+export function retainDevice(device: Device) {
+  selectedHandles.set(device.id, device);
+  selectedDevice.value = device;
+  devices.value = [...devices.value.filter(item => item.id !== device.id), device];
+  upsertCache(device);
+}
+export function forgetHandle(id: string) {
+  selectedHandles.delete(id);
+  devices.value = devices.value.filter(item => item.id !== id);
+  if (selectedDevice.value?.id === id) selectedDevice.value = null;
+}
 const cache = shallowRef<CacheEntry[]>(readCache());
 // Last-linked stamps drive the default device ordering; cache rows persist them.
 export const lastConnected = ref<Record<string, number>>(
@@ -68,7 +80,9 @@ export async function listDevices() {
     }
   }
   if (ticket === listRequest) {
-    devices.value = list;
+    const merged = new Map(list.map(item => [item.id, item]));
+    for (const [id, item] of selectedHandles) merged.set(id, item);
+    devices.value = [...merged.values()];
     for (const item of list) upsertCache(item);
   }
 }

@@ -1,5 +1,4 @@
-// The hash is the source of truth for shareable pages. Scanner results remain
-// transient; #/scan always opens the scanner settings page.
+// The hash is the source of truth for page navigation.
 import { computed, ref } from 'vue';
 
 export const hash = ref(location.hash);
@@ -9,11 +8,16 @@ function parameter(prefix: string) {
   try { return decodeURIComponent(match[1]!); } catch { return null; }
 }
 export const route = computed(() => parameter('device'));
+export const actionRoute = computed(() => {
+  const match = /^#\/action\/([^/]+)\/([^/]+)$/.exec(hash.value);
+  if (!match) return null;
+  try { return { deviceId: decodeURIComponent(match[1]!), token: decodeURIComponent(match[2]!) }; } catch { return null; }
+});
 export const wizardRoute = computed(() => parameter('wizard'));
 export const registryRoute = computed(() => parameter('registry'));
 export const faqTopic = computed(() => parameter('faq'));
 export const page = computed<'device' | 'registry' | 'activity' | 'settings' | 'faq' | 'unknown'>(() => {
-  if (route.value || wizardRoute.value || hash.value === '' || hash.value === '#' || hash.value === '#/' || hash.value === '#/devices' || hash.value === '#/scan') return 'device';
+  if (route.value || actionRoute.value || wizardRoute.value || hash.value === '' || hash.value === '#' || hash.value === '#/' || hash.value === '#/devices' || hash.value === '#/scan') return 'device';
   if (registryRoute.value || hash.value === '#/registry') return 'registry';
   if (hash.value === '#/activity') return 'activity';
   if (hash.value === '#/settings') return 'settings';

@@ -5,6 +5,7 @@ const data = (bytes: Iterable<number>) => new DataView(Uint8Array.from(bytes).bu
 const ascii = (text: string) => [...text].map(char => char.charCodeAt(0));
 
 export interface DemoAdapter extends Adapter {
+  candidates(options: RequestDeviceOptions): Device[];
   grant(target: Device, options: RequestDeviceOptions): void;
   scan(appear: (device: Device) => void, done: () => void, options: RequestDeviceOptions, signal?: AbortSignal): void;
 }
@@ -144,6 +145,7 @@ export function createDemo(): DemoAdapter {
       found[0].grant(options);
       return found[0];
     },
+    candidates(options: RequestDeviceOptions) { return peripherals.filter(entry => matches(entry, options)); },
     grant(target: Device, options: RequestDeviceOptions) { peripherals.find(entry => entry.id === target.id)?.grant(options); },
     scan(appear, done, options, signal) {
       const found = peripherals.filter(entry => matches(entry, options));

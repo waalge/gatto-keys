@@ -1,94 +1,56 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import PageHead from '../components/PageHead.vue';
-import DeviceRow from '../components/DeviceRow.vue';
-import { labels, dots } from '../runtime.ts';
-import { adapter, demo } from '../adapter.ts';
 import DemoSessionLab from '../components/DemoSessionLab.vue';
-import { useSessions, nameById } from './sessions.ts';
+import { adapter, demo } from '../adapter.ts';
+import { chooserOptions, reason } from '../bluetooth.ts';
+import { run } from '../stores/error.ts';
+import { useSessions, nameById, connect } from './sessions.ts';
 import { useDeviceDirectory, lastConnected } from './directory.ts';
-defineEmits<{ scan: [] }>();
+import { choose, selecting } from './scan.ts';
 
 const { runtimes } = useSessions();
 const { devices, cache } = useDeviceDirectory();
-
-const sort = ref<'recent' | 'name'>('recent');
-const filter = ref<'all' | 'connected' | 'ungranted'>('all');
-
-interface Row { id: string; name: string; status: string; dot: string | null; connected: boolean; ungranted: boolean; last: number }
-
-// One row per device: granted, live-runtime, or cache-only; never duplicated.
-const rows = computed<Row[]>(() => {
-  const list: Row[] = [];
-  const seen = new Set<string>();
-  for (const id of new Set([...devices.value.map(item => item.id), ...runtimes.keys()])) {
-    seen.add(id);
-    const state = runtimes.get(id)?.state ?? 'idle';
-    list.push({ id, name: nameById(id), status: labels[state], dot: dots[state], connected: state === 'connected', ungranted: false, last: lastConnected.value[id] ?? 0 });
-  }
-  for (const entry of cache.value) {
-    if (seen.has(entry.id)) continue;
-    list.push({ id: entry.id, name: nameById(entry.id), status: 'Scan to reconnect', dot: null, connected: false, ungranted: true, last: entry.lastConnected ?? 0 });
-  }
-  return list;
+const advanced = ref(false);
+const filter = ref('');
+const additional = ref('');
+const error = computed(() => { try { chooserOptions({ filter: filter.value, extra: additional.value, standard: true }); return ''; } catch (cause) { return reason(cause); } });
+const rows = computed(() => {
+  const ids = new Set([...devices.value.map(item => item.id), ...runtimes.keys(), ...cache.value.map(item => item.id)]);
+  return [...ids].map(id => ({ id, name: nameById(id), handle: devices.value.find(item => item.id === id), runtime: runtimes.get(id), last: lastConnected.value[id] ?? 0 }))
+    .sort((a, b) => b.last - a.last || a.name.localeCompare(b.name));
 });
-const visible = computed(() => {
-  let list = rows.value;
-  if (filter.value === 'connected') list = list.filter(row => row.connected);
-  if (filter.value === 'ungranted') list = list.filter(row => row.ungranted);
-  const byName = (a: Row, b: Row) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-  return sort.value === 'name' ? [...list].sort(byName) : [...list].sort((a, b) => b.last - a.last || byName(a, b));
-});
-
-function when(stamp: number) {
-  const seconds = Math.round((Date.now() - stamp) / 1000);
-  if (seconds < 60) return 'just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  return new Date(stamp).toLocaleDateString();
+function open(id: string) { location.hash = `#/device/${encodeURIComponent(id)}`; }
+function connectRow(row: typeof rows.value[number]) {
+  if (!row.handle) { choose(); return; }
+  open(row.id);
+  void run('Connect', () => connect(row.handle!, 'manual'));
 }
 </script>
-
 <template>
   <section class="instrument" aria-label="Devices">
-    <PageHead title="Devices" icon="device">
-      <template #actions>
-        <button class="primary icon-button" aria-label="Scan for a device" title="Scan for a device" :disabled="!adapter" @click="$emit('scan')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        </button>
-      </template>
-    </PageHead>
-    <details class="list-controls">
-      <summary>Sort &amp; filter</summary>
-      <div class="control-group">
-        <span class="control-label">Sort</span>
-        <div class="segment" role="group" aria-label="Sort devices">
-          <button type="button" :aria-pressed="sort === 'recent'" @click="sort = 'recent'">Latest linked</button>
-          <button type="button" :aria-pressed="sort === 'name'" @click="sort = 'name'">Name</button>
-        </div>
-      </div>
-      <div class="control-group">
-        <span class="control-label">Show</span>
-        <div class="segment" role="group" aria-label="Filter devices">
-          <button type="button" :aria-pressed="filter === 'all'" @click="filter = 'all'">All</button>
-          <button type="button" :aria-pressed="filter === 'connected'" @click="filter = 'connected'">Linked</button>
-          <button type="button" :aria-pressed="filter === 'ungranted'" @click="filter = 'ungranted'">Not granted</button>
-        </div>
-      </div>
-    </details>
+    <PageHead title="Devices" icon="device"><template #actions>
+      <button type="button" @click="advanced = !advanced" :aria-expanded="advanced">Advanced</button>
+      <button class="primary icon-button" aria-label="Choose a device" title="Choose a device" :disabled="!adapter || selecting" @click="choose()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </template></PageHead>
+    <p v-if="!adapter">Bluetooth is unavailable. Use a supported browser over HTTPS or localhost, and enable Bluetooth.</p>
+    <section v-if="advanced" aria-label="Advanced chooser options">
+      <p>These options apply only to this request. Advertised services narrow the chooser; additional services request access without narrowing it.</p>
+      <label>Advertised service UUIDs <input v-model="filter" spellcheck="false"></label>
+      <label>Additional service UUIDs <input v-model="additional" spellcheck="false"></label>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <button :disabled="!adapter || selecting || !!error" @click="choose(filter, additional)">Choose</button>
+    </section>
     <ol class="device-list">
-      <li v-for="row in visible" :key="row.id">
-        <DeviceRow :href="`#/device/${encodeURIComponent(row.id)}`" :name="row.name" :id="row.id" :status="row.status" :dot="row.dot">
-          <template #metrics>
-            <span v-if="row.last" :title="new Date(row.last).toLocaleString()">{{ when(row.last) }}</span>
-          </template>
-        </DeviceRow>
+      <li v-for="row in rows" :key="row.id">
+        <strong>{{ row.name }}</strong>
+        <span> · {{ row.runtime?.state === 'connected' ? 'Connected' : row.runtime?.state === 'connecting' ? 'Connecting' : row.handle ? 'Disconnected' : 'Handle unavailable' }}</span>
+        <button v-if="row.runtime?.state === 'connected' || row.runtime?.state === 'connecting'" @click="open(row.id)">Open</button>
+        <button v-else-if="row.handle" :disabled="selecting || !row.handle.gatt" @click="connectRow(row)">Connect</button>
+        <button v-else :disabled="!adapter || selecting" @click="choose()">Choose again</button>
       </li>
     </ol>
-    <p v-if="!visible.length" class="muted">No devices.</p>
-    <details v-if="demo" class="demo-lab-disclosure">
-      <summary>Try the demo byte session</summary>
-      <DemoSessionLab />
-    </details>
+    <p v-if="!rows.length" class="muted">No devices. Choose a device to get started{{ demo ? ' with the demo' : '' }}.</p>
+    <details v-if="demo" class="demo-lab-disclosure"><summary>Try the demo byte session</summary><DemoSessionLab /></details>
   </section>
 </template>

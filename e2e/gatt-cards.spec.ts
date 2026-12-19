@@ -1,52 +1,67 @@
-import { expect, test } from '@playwright/test';
-import { completeWizard } from './wizard-helper';
+import { expect, test, type Page } from '@playwright/test';
+import { fixture, installBluetooth } from './bluetooth-fixture';
 
-test('service cards expand independently and property I/O stays in its widget', async ({ page }) => {
-  await page.goto('?demo#/scan');
-  await page.getByRole('button', { name: 'Scan', exact: true }).click();
-  await page.getByRole('link', { name: /Gatto demo piano/ }).click();
-  await completeWizard(page);
+async function openDevice(page: Page) {
+  await installBluetooth(page);
+  await page.goto('#/devices');
+  await page.getByRole('button', { name: 'Choose a device' }).click();
+  await expect(page.getByText('Battery Level', { exact: true })).toBeVisible();
+}
+
+test('inventory is visible without expansion and action links never perform value I/O', async ({ page }) => {
+  await openDevice(page);
+  await expect(page.getByRole('heading', { name: /Battery/ })).toBeVisible();
+  for (const action of ['Read', 'Write', 'Watch']) {
+    await page.getByRole('link', { name: action, exact: true }).click();
+    await expect(page.getByRole('heading', { name: action, exact: true })).toBeVisible();
+    const calls = await fixture(page);
+    expect([calls.read, calls.write, calls.start]).toEqual([0, 0, 0]);
+    await page.getByRole('link', { name: 'Device', exact: true }).first().click();
+  }
+  await page.getByRole('link', { name: 'Read', exact: true }).click();
+  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await expect(page.locator('pre')).toHaveText('2a');
+  await page.getByRole('link', { name: 'Device', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Write', exact: true }).click();
+  await page.getByLabel('Value').fill('01 ff');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText(/does not confirm/)).toBeVisible();
+  expect((await fixture(page)).write).toBe(1);
+});
+
+test('leaving during pending Watch start eventually stops the subscription', async ({ page }) => {
+  await openDevice(page);
+  await page.evaluate(() => { (window as any).bluetoothFixture.state.holdStart = true; });
+  await page.getByRole('link', { name: 'Watch', exact: true }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect.poll(async () => (await fixture(page)).start).toBe(1);
+  await page.getByRole('link', { name: 'Device', exact: true }).first().click();
+  await page.evaluate(() => (window as any).bluetoothFixture.finishStart());
+  await expect.poll(async () => (await fixture(page)).stop).toBe(1);
+});
+
+test('a saved action URL becomes stale on rediscovery', async ({ page }) => {
+  await openDevice(page);
+  await page.getByRole('link', { name: 'Read', exact: true }).click();
+  const actionUrl = page.url();
+  await page.getByRole('link', { name: 'Device', exact: true }).first().click();
+  await page.getByText('More', { exact: true }).click();
   await page.getByRole('button', { name: 'Discover services' }).click();
-  for (const heading of ['Info', 'Actions', 'Services']) await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
-  const cards = page.locator('.service-card');
-  await expect(cards).toHaveCount(2);
-  const battery = cards.filter({ hasText: 'Battery' });
-  const custom = cards.filter({ hasText: 'a8a00001-27a3-4e0d-9225-6bb821b00100' });
-  const batteryToggle = battery.getByRole('button', { name: 'Battery', exact: true });
-  const customToggle = custom.getByRole('button', { name: '[Unknown] - a8a00001-27a3-4e0d-9225-6bb821b00100', exact: true });
-  await batteryToggle.click();
-  await customToggle.click();
-  await expect(batteryToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(customToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(battery.getByText('org.bluetooth.service.battery_service')).not.toBeVisible();
-  await battery.getByLabel('Help: Service identifiers').click();
-  await expect(battery.getByText('org.bluetooth.service.battery_service')).toBeVisible();
-  await battery.getByLabel('Help: Service identifiers').click();
-  await expect(batteryToggle).toHaveAttribute('aria-expanded', 'true');
-  await battery.getByText('Battery Level', { exact: true }).click();
-  await expect(battery.getByText('org.bluetooth.characteristic.battery_level')).not.toBeVisible();
-  await battery.getByLabel('Help: Characteristic identifiers').click();
-  await expect(battery.getByText('org.bluetooth.characteristic.battery_level')).toBeVisible();
-  await battery.getByLabel('Help: Characteristic identifiers').click();
-  const descriptorToggle = battery.getByRole('button', { name: /Characteristic User Description/ });
-  const descriptor = descriptorToggle.locator('xpath=../..');
-  await expect(descriptor.getByText('org.bluetooth.descriptor.gatt.characteristic_user_description')).not.toBeVisible();
-  await descriptor.getByLabel('Help: Descriptor identifiers').click();
-  await expect(descriptor.getByText('org.bluetooth.descriptor.gatt.characteristic_user_description')).toBeVisible();
-  await descriptor.getByLabel('Help: Descriptor identifiers').click();
-  await descriptorToggle.click();
-  await descriptor.getByRole('button', { name: 'Read', exact: true }).click();
-  await expect(descriptor.locator('pre')).toHaveText('Read: 25');
-  await custom.getByText('a8a00002-27a3-4e0d-9225-6bb821b00100', { exact: true }).click();
-  const read = custom.getByRole('region', { name: 'Read property' });
-  const write = custom.getByRole('region', { name: 'Write with response property' });
-  const without = custom.getByRole('region', { name: 'Write without response property' });
-  await read.getByRole('button', { name: 'Read' }).click();
-  await expect(read.locator('pre')).toHaveText('Read: 47 41 54 54 4f');
-  await write.getByRole('textbox').fill('01 ff');
-  await write.getByRole('button', { name: 'Write with response' }).click();
-  await expect(write.locator('pre')).toHaveText('Write with response: 01 ff');
-  await expect(read.locator('pre')).toHaveText('Read: 47 41 54 54 4f');
-  await expect(without.getByRole('textbox')).toHaveValue('');
-  await expect(without.locator('pre')).toHaveCount(0);
+  await expect.poll(async () => (await fixture(page)).discover).toBe(2);
+  await expect(page.getByText('Battery Level', { exact: true })).toBeVisible();
+  await page.evaluate(url => { location.hash = new URL(url).hash; }, actionUrl);
+  await expect(page.getByRole('status').filter({ hasText: /stale or disconnected/ })).toBeVisible();
+  expect((await fixture(page)).read).toBe(0);
+});
+
+test('a delayed read cannot populate a replacement action', async ({ page }) => {
+  await openDevice(page);
+  await page.evaluate(() => { (window as any).bluetoothFixture.state.holdRead = true; });
+  await page.getByRole('link', { name: 'Read', exact: true }).click();
+  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await expect.poll(async () => (await fixture(page)).read).toBe(1);
+  await page.getByRole('link', { name: 'Device', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Read', exact: true }).click();
+  await page.evaluate(() => (window as any).bluetoothFixture.finishRead());
+  await expect(page.locator('pre')).toHaveCount(0);
 });

@@ -6,9 +6,10 @@ import { route } from '../route.ts';
 import { run } from '../stores/error.ts';
 import { beginActivity, deviceDetails, errorDetails, log, type DiagnosticDetails } from '../stores/activity.ts';
 import { toast } from '../stores/toast.ts';
-import { nameOf, upsertCache, rememberChoice, clearSaved, listDevices, noteConnected, useDeviceDirectory, selectedDevice } from './directory.ts';
+import { nameOf, upsertCache, rememberChoice, clearSaved, listDevices, noteConnected, useDeviceDirectory, forgetHandle } from './directory.ts';
 import { watched, stopWatch } from './watch.ts';
 import { treeHasUuid } from './tree.ts';
+import { clearSubscriptions } from './subscription-reservations.ts';
 
 const runtimes = reactive(new Map<string, Runtime>());
 const managing = ref(false);
@@ -35,7 +36,7 @@ export function runtimeFor(target: Device): Runtime {
       if (watched.value?.id === target.id) stopWatch();
       view.tree = [];
       view.gattStatus = 'Connect to inspect.';
-      view.subscriptions = 0;
+      clearSubscriptions(view);
     }
   }));
   runtimes.set(target.id, { session, state: 'idle', busy: false, gattBusy: false, tree: [], gattStatus: 'Connect to inspect.', subscriptions: 0 });
@@ -94,7 +95,6 @@ export function subscribeOf(runtime: Runtime) {
     });
   };
 }
-export function adjustSubscriptions(runtime: Runtime, delta: number) { runtime.subscriptions = Math.max(0, runtime.subscriptions + delta); }
 
 export function inspect(runtime: Runtime) {
   return gattRun(runtime)('Discover GATT', async (): Promise<DiagnosticDetails> => {
@@ -130,7 +130,8 @@ export function revoke(target: Device) {
     try {
       runtimes.get(target.id)?.session.disconnect();
       await target.forget?.();
-      if (selectedDevice.value?.id === target.id) selectedDevice.value = null;
+      forgetHandle(target.id);
+      runtimes.delete(target.id);
       if (useDeviceDirectory().saved.value === target.id) clearSaved();
       log(`Revoked ${nameOf(target)}.`);
       toast(`Forgot ${nameOf(target)}.`);

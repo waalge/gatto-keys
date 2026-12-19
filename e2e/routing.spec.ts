@@ -66,13 +66,10 @@ test('settings can refresh and remove saved app data without touching other data
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });
 
-test('hash routes are shareable and scanner results remain transient', async ({ page }) => {
+test('hash routes are shareable and legacy scan links return to Devices', async ({ page }) => {
   await page.goto('?demo#/scan');
-  await expect(page.getByRole('heading', { name: 'Scan settings' })).toBeVisible();
-  await page.getByRole('button', { name: 'Scan', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Scan', exact: true })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Scan settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Devices', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/#\/devices$/);
   const navigation = page.getByRole('navigation', { name: 'Pages' });
   await navigation.getByRole('link', { name: 'Registry', exact: true }).click();
   await expect(page).toHaveURL(/#\/registry$/);
