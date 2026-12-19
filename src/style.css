@@ -107,7 +107,17 @@ button:disabled { cursor: default; color: var(--muted); background: var(--subdue
 .readout [role="status"] { display: flex; align-items: center; }
 .scan-options h2 { display: inline; margin: 0; font-size: 1rem; }
 .device-section { margin-top: 1.25rem; }
-.device-section > h2 { display: inline; margin: 0; font-size: 1.2rem; }
+.device-section > h2 { display: block; margin: 0; font-size: 1.1rem; }
+.wizard-progress { color: var(--muted); font-size: .85rem; margin: 0; }
+.instrument[aria-label="Device connection wizard"] .device-section { border-top: 1px solid var(--line); padding-top: 1rem; }
+.instrument[aria-label="Device connection wizard"] .device-section p { margin: .55rem 0; }
+.wizard-services { padding: 0; margin: .5rem 0; list-style: none; border-top: 1px solid var(--line); }
+.wizard-services li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.wizard-services li span { min-width: 0; overflow-wrap: anywhere; }
+.wizard-services code { font-size: .8rem; }
+.wizard-services button { min-height: 2rem; padding: .15rem .55rem; flex: none; }
+.wizard-nav { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .75rem; }
+.scan-return { padding: .65rem; background: var(--subdued); border-left: 3px solid var(--accent); }
 .inline-help { display: inline; margin: 0 0 0 .35rem; padding: 0; border: 0; }
 .inline-help summary { display: inline-flex; vertical-align: middle; cursor: pointer; color: var(--muted); list-style: none; }
 .inline-help summary::-webkit-details-marker { display: none; }

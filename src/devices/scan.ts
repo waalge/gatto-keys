@@ -17,6 +17,18 @@ export const scanPage = ref(0);
 export const scanning = ref(false);
 export const selecting = ref(false);
 export const hits = shallowRef<Device[]>([]);
+// Kept in memory while the user returns to the chooser for additional access.
+export const accessReturn = ref<{ id: string; name: string; selectedId?: string } | null>(null);
+export function requestServiceAccess(id: string, name: string, services: string[]) {
+  extra.value = [...new Set([...extra.value.split(/[\s,]+/).filter(Boolean), ...services])].join(', ');
+  filter.value = '';
+  accessReturn.value = { id, name };
+  location.hash = '#/scan';
+}
+function openWizard(selected: Device) {
+  if (accessReturn.value) accessReturn.value = { ...accessReturn.value, selectedId: selected.id };
+  location.hash = `#/wizard/${encodeURIComponent(selected.id)}`;
+}
 const scanController = shallowRef<AbortController | null>(null);
 let finishDemoScan: ReturnType<typeof beginActivity> | undefined;
 
@@ -100,7 +112,7 @@ export function scan() {
       selectedDevice.value = selected;
       upsertCache(selected);
       runtimeFor(selected);
-      location.hash = `#/wizard/${encodeURIComponent(selected.id)}`;
+      openWizard(selected);
     } finally {
       selecting.value = false;
       try { await listDevices(); }
@@ -124,7 +136,7 @@ export function pickById(id: string) {
       upsertCache(target);
       runtimeFor(target);
       hits.value = [];
-      location.hash = `#/wizard/${encodeURIComponent(target.id)}`;
+      openWizard(target);
     } finally {
       selecting.value = false;
       try { await listDevices(); }

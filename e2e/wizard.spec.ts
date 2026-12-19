@@ -8,7 +8,7 @@ test('selected device is probed in a rerunnable wizard', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Identify and prepare' })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Device status: No link' })).toBeVisible();
   await page.getByLabel('Known service UUID').fill('180f');
-  await page.getByRole('button', { name: 'Remember service', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Remember', exact: true }).last().click();
   await expect(page.getByText(/Remembering a UUID does not grant access/)).toBeVisible();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Connect and discover' }).click();

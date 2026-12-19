@@ -4,7 +4,7 @@ import PageHead from '../components/PageHead.vue';
 import InlineHelp from '../components/InlineHelp.vue';
 import DeviceRow from '../components/DeviceRow.vue';
 import { adapter, demo } from '../adapter.ts';
-import { useScan, scanNext, scan, pickById, requestError, options } from './scan.ts';
+import { useScan, scanNext, scan, pickById, requestError, options, accessReturn } from './scan.ts';
 import { nameOf, knownServices, useDeviceDirectory } from './directory.ts';
 defineEmits<{ back: [] }>();
 
@@ -42,6 +42,7 @@ function reuseServices() {
         </button>
       </template>
     </PageHead>
+    <p v-if="accessReturn && !accessReturn.selectedId" class="scan-return">Requesting services for <strong>{{ accessReturn.name }}</strong>. Continue, then select the same device {{ demo ? 'below' : 'in the browser chooser' }}.</p>
     <form @submit.prevent="scanPage ? scan() : scanNext()">
       <template v-if="!scanPage">
         <p v-if="requestError" role="alert">{{ requestError }}</p>
@@ -57,7 +58,7 @@ function reuseServices() {
                 <option v-for="device in knownDeviceRows" :key="device.id" :value="device.id">{{ nameOf(device) }} ({{ device.id }})</option>
               </select>
             </label>
-            <button type="button" :disabled="!selectedServices.length" @click="reuseServices">Add known services to additional access</button>
+            <button type="button" aria-label="Add known services to additional access" :disabled="!selectedServices.length" @click="reuseServices">Add</button>
             <p class="muted">This requests optional access without filtering the chooser; it does not guarantee a browser grant or that the selected device exposes these services.</p>
           </div>
         </section>
