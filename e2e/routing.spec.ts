@@ -7,7 +7,15 @@ test('top-level headings have consistent positions and repeat the navigation ico
     await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: label }).click();
     const heading = page.getByRole('heading', { name: label, exact: true });
     await expect(heading).toBeVisible();
-    await expect(heading.locator('..').locator('.page-icon use')).toHaveAttribute('href', `/tab-icons.svg#${icon}`);
+    const headingIcon = heading.locator('..').locator('.page-icon use');
+    const navIcon = page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: label }).locator('use');
+    await expect(headingIcon).toHaveAttribute('href', `./tab-icons.svg#${icon}`);
+    await expect(navIcon).toHaveAttribute('href', `./tab-icons.svg#${icon}`);
+    const iconUrl = new URL((await headingIcon.getAttribute('href'))!, page.url());
+    expect(iconUrl.pathname).toBe('/gatto/tab-icons.svg');
+    const response = await page.request.get(iconUrl.href);
+    expect(response.ok()).toBeTruthy();
+    expect(await response.text()).toContain(`<symbol id="${icon}"`);
     const box = await heading.boundingBox();
     expect(box).not.toBeNull();
     if (!box) throw new Error('Missing heading box');

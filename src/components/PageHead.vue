@@ -13,7 +13,7 @@ defineEmits<{ back: [] }>();
     <button v-else-if="backLabel" type="button" class="back" :aria-label="backLabel" :title="backLabel" @click="$emit('back')">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
     </button>
-    <span v-else-if="icon" class="page-icon" aria-hidden="true"><svg><use :href="`/tab-icons.svg#${icon}`" /></svg></span>
+    <span v-else-if="icon" class="page-icon" aria-hidden="true"><svg><use :href="`./tab-icons.svg#${icon}`" /></svg></span>
     <slot name="title"><h1>{{ title }}</h1></slot>
     <slot name="actions" />
   </header>

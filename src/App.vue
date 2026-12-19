@@ -71,7 +71,7 @@ onBeforeUnmount(() => {
       <nav class="pages" aria-label="Pages">
         <a v-for="p in pages" :key="p.id" :href="p.id === 'device' ? '#/devices' : `#/${p.id}`" :aria-label="p.label" :title="p.label"
           :aria-current="active === p.id ? 'page' : undefined">
-          <svg aria-hidden="true"><use :href="`/tab-icons.svg#${p.icon}`" /></svg>
+          <svg aria-hidden="true"><use :href="`./tab-icons.svg#${p.icon}`" /></svg>
         </a>
       </nav>
       <div class="readout">
