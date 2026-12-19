@@ -153,7 +153,7 @@ button:disabled { cursor: default; color: var(--muted); background: var(--subdue
 }
 .page-head .buttons { flex: none; }
 .page-title-help { flex: 1; min-width: 0; }
-.page-title-help h1 { display: inline; }
+.page-title-help h1 { display: inline-block; vertical-align: middle; }
 .icon-button, .back { display: grid; place-items: center; width: 2.5rem; min-height: 2.5rem; padding: 0; flex: none; }
 .back { text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .back:hover { border-color: var(--accent); }

@@ -7,7 +7,7 @@ test('top-level headings have consistent positions and repeat the navigation ico
     await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: label }).click();
     const heading = page.getByRole('heading', { name: label, exact: true });
     await expect(heading).toBeVisible();
-    const headingIcon = heading.locator('..').locator('.page-icon use');
+    const headingIcon = heading.locator('xpath=ancestor::header').locator('.page-icon use');
     const navIcon = page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: label }).locator('use');
     await expect(headingIcon).toHaveAttribute('href', `./tab-icons.svg#${icon}`);
     await expect(navIcon).toHaveAttribute('href', `./tab-icons.svg#${icon}`);
@@ -85,7 +85,7 @@ test('label and action rows align at both edges on narrow and wide screens', asy
     await page.getByRole('dialog').getByRole('button', { name: 'Gatto demo piano' }).click();
     await expect(page.getByText('Battery Level', { exact: true })).toBeVisible();
     const row = page.locator('.inventory-row').filter({ hasText: 'Battery Level' });
-    const rowBounds = await row.boundingBox();
+    const rowBounds = await row.locator('.split-row').boundingBox();
     const actions = await row.locator('.inventory-actions').boundingBox();
     expect(actions!.x + actions!.width).toBeCloseTo(rowBounds!.x + rowBounds!.width, 1);
     await page.getByRole('link', { name: 'Devices', exact: true }).last().click();
@@ -96,7 +96,11 @@ test('label and action rows align at both edges on narrow and wide screens', asy
     const action = await device.getByRole('button').boundingBox();
     expect(deviceBounds).not.toBeNull();
     expect(action).not.toBeNull();
-    expect(action!.x + action!.width).toBeCloseTo(deviceBounds!.x + deviceBounds!.width, 1);
+    const inset = await device.evaluate(el => {
+      const style = getComputedStyle(el);
+      return parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth);
+    });
+    expect(action!.x + action!.width).toBeCloseTo(deviceBounds!.x + deviceBounds!.width - inset, 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
