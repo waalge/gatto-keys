@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import PageHead from '../components/PageHead.vue';
+import InlineHelp from '../components/InlineHelp.vue';
 import { key } from '../bluetooth.ts';
 import { demo } from '../adapter.ts';
 import { useDeviceDirectory, toggleAuto, clearSaved } from '../devices/directory.ts';
@@ -50,14 +51,32 @@ function removeAllData() {
 <template>
   <section class="instrument" aria-label="Settings">
     <PageHead title="Settings" icon="settings" />
-    <label class="check"><input v-model="auto" type="checkbox" class="toggle" role="switch" @change="toggleAuto"> Auto-connect saved choice</label>
-    <label class="check"><input type="checkbox" class="toggle" role="switch" :checked="demo" @change="toggleDemo"> Demo mode</label>
-    <div class="buttons"><button :disabled="!saved" @click="clearSaved">Forget saved choice</button></div>
-    <div class="buttons">
-      <button :disabled="busy" @click="forceRefresh">Force refresh</button>
-      <button :disabled="busy" @click="removeAllData">Remove all data</button>
-    </div>
-    <p class="muted">Remove all data clears saved app preferences and activity by reloading. Browser Bluetooth permissions are managed separately in your browser settings.</p>
+    <section class="settings-section" aria-labelledby="settings-device">
+      <h2 id="settings-device">Connection</h2>
+      <label class="check"><input v-model="auto" type="checkbox" class="toggle" role="switch" @change="toggleAuto"> Auto-connect saved choice</label>
+      <div class="settings-action">
+        <span>Saved choice</span>
+        <button :disabled="!saved" aria-label="Forget saved choice" @click="clearSaved">Forget</button>
+        <InlineHelp label="Saved choice"><p>Forgetting the saved choice does not remove browser Bluetooth permissions.</p></InlineHelp>
+      </div>
+    </section>
+    <section class="settings-section" aria-labelledby="settings-demo">
+      <h2 id="settings-demo">Demo</h2>
+      <label class="check"><input type="checkbox" class="toggle" role="switch" :checked="demo" @change="toggleDemo"> Demo mode</label>
+    </section>
+    <section class="settings-section" aria-labelledby="settings-maintenance">
+      <h2 id="settings-maintenance">Maintenance</h2>
+      <div class="settings-action">
+        <span>App update</span>
+        <button :disabled="busy" aria-label="Force refresh" @click="forceRefresh">Refresh</button>
+        <InlineHelp label="App update"><p>Check for an app update and reload.</p></InlineHelp>
+      </div>
+      <div class="settings-action">
+        <span>Saved app data</span>
+        <button :disabled="busy" aria-label="Remove all data" @click="removeAllData">Remove</button>
+        <InlineHelp label="Saved app data"><p>Remove saved app preferences and reload, clearing activity. Browser Bluetooth permissions are managed separately in your browser settings.</p></InlineHelp>
+      </div>
+    </section>
     <p v-if="error" role="alert">{{ error }}</p>
     <p class="muted">Git version: <code>{{ buildRevision }}</code></p>
   </section>

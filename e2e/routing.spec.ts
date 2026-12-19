@@ -30,8 +30,22 @@ test('top-level headings have consistent positions and repeat the navigation ico
 test('settings ends with the build revision', async ({ page }) => {
   await page.goto('?demo#/settings');
   const settings = page.getByLabel('Settings', { exact: true });
-  await expect(settings.locator('p:last-child')).toContainText('Git version:');
-  await expect(settings.locator('p:last-child code')).not.toBeEmpty();
+  await expect(settings.locator(':scope > p:last-child')).toContainText('Git version:');
+  await expect(settings.locator(':scope > p:last-child code')).not.toBeEmpty();
+});
+
+test('settings groups controls and reveals contextual help on demand', async ({ page }) => {
+  await page.goto('?demo#/settings');
+  for (const name of ['Connection', 'Demo', 'Maintenance']) {
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  }
+  const help = page.getByLabel('Help: Saved app data');
+  const explanation = page.getByText('Remove saved app preferences and reload, clearing activity.', { exact: false });
+  await expect(explanation).toBeHidden();
+  await help.click();
+  await expect(explanation).toBeVisible();
+  await help.click();
+  await expect(explanation).toBeHidden();
 });
 
 test('settings can refresh and remove saved app data without touching other data', async ({ page }) => {
