@@ -57,11 +57,13 @@ nextTick(() => { try { const id = sessionStorage.getItem('gatto.action.return');
           <h3>{{ parts(service.service.uuid, 'service').name }} <InlineHelp label="Service identifiers"><p class="ref"><a :href="`#/registry/${encodeURIComponent(service.service.uuid)}`">{{ service.service.uuid }}</a></p></InlineHelp></h3>
           <p v-if="service.error">{{ service.error }}</p>
           <div v-for="(item, j) in service.characteristics" :key="j" :id="`gatt-row-${i}-${j}`" tabindex="-1" class="inventory-row">
-            <div><strong>{{ parts(item.characteristic.uuid, 'characteristic').name }}</strong> <InlineHelp label="Characteristic identifiers and properties"><p class="ref"><a :href="`#/registry/${encodeURIComponent(item.characteristic.uuid)}`">{{ item.characteristic.uuid }}</a></p><p>Reported: {{ properties.filter(p => item.characteristic.properties[p]).join(', ') || 'none' }}. Reported properties do not guarantee access.</p></InlineHelp></div>
-            <div class="inventory-actions">
-              <a v-if="item.characteristic.properties.read && item.characteristic.readValue" :href="href(service, item, 'read')" @click="rememberRow(i, j)">Read</a>
-              <a v-if="canWrite(item)" :href="href(service, item, 'write')" @click="rememberRow(i, j)">Write</a>
-              <a v-if="canWatch(item)" :href="href(service, item, 'watch')" @click="rememberRow(i, j)">Watch</a>
+            <div class="split-row">
+              <div class="row-label"><strong>{{ parts(item.characteristic.uuid, 'characteristic').name }}</strong> <InlineHelp label="Characteristic identifiers and properties"><p class="ref"><a :href="`#/registry/${encodeURIComponent(item.characteristic.uuid)}`">{{ item.characteristic.uuid }}</a></p><p>Reported: {{ properties.filter(p => item.characteristic.properties[p]).join(', ') || 'none' }}. Reported properties do not guarantee access.</p></InlineHelp></div>
+              <div class="inventory-actions">
+                <a v-if="item.characteristic.properties.read && item.characteristic.readValue" :href="href(service, item, 'read')" @click="rememberRow(i, j)">Read</a>
+                <a v-if="canWrite(item)" :href="href(service, item, 'write')" @click="rememberRow(i, j)">Write</a>
+                <a v-if="canWatch(item)" :href="href(service, item, 'watch')" @click="rememberRow(i, j)">Watch</a>
+              </div>
             </div>
             <p v-if="item.error">Descriptors: {{ item.error }}</p>
             <details v-if="item.descriptors.length"><summary>Descriptors</summary><ul><li v-for="(descriptor, k) in item.descriptors" :key="k">{{ parts(descriptor.uuid, 'descriptor').name }} <InlineHelp label="Descriptor identifier"><a :href="`#/registry/${encodeURIComponent(descriptor.uuid)}`">{{ descriptor.uuid }}</a></InlineHelp> <a :href="href(service, item, 'read', descriptor)" @click="rememberRow(i, j)">Read</a></li></ul></details>
@@ -71,7 +73,7 @@ nextTick(() => { try { const id = sessionStorage.getItem('gatto.action.return');
       <DeviceAccess />
       <details class="device-section"><summary>More</summary>
         <p class="muted">{{ device.id }}</p>
-        <form @submit.prevent="rename(device!, draft)"><label>Name <input v-model="draft" spellcheck="false"></label> <button type="submit">Save</button></form>
+        <form class="split-row" @submit.prevent="rename(device!, draft)"><label class="row-label">Name <input v-model="draft" spellcheck="false"></label> <button type="submit">Save</button></form>
         <div class="buttons">
           <button class="icon-button" :disabled="!runtime || runtime.state !== 'connected' || runtime.gattBusy || runtime.subscriptions > 0" aria-label="Discover services" title="Discover services" @click="runtime && inspect(runtime)"><DiscoverIcon /></button>
           <button v-if="device.watchAdvertisements" class="icon-button" :disabled="!!watched && watched.id !== route" :aria-label="watched?.id === route ? 'Stop watching advertisements' : 'Watch advertisements'" :aria-pressed="watched?.id === route" @click="watchAdvertisements(device!)"><WatchIcon /></button>
@@ -87,6 +89,6 @@ nextTick(() => { try { const id = sessionStorage.getItem('gatto.action.return');
 .inventory-service { margin: 1.5rem 0; }
 .inventory-service h3 { margin-bottom: .5rem; }
 .inventory-row { padding: .65rem 0; border-top: 1px solid var(--border, #ccc); overflow-wrap: anywhere; }
-.inventory-actions { display: flex; gap: 1rem; flex-wrap: wrap; }
+.inventory-actions { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: flex-end; }
 .inventory-row details { margin-top: .3rem; }
 </style>

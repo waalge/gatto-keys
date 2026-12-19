@@ -29,7 +29,7 @@ function clearSaved() { if (route.value) knownServices.clear(route.value); }
     <summary>Access</summary>
     <p>Request additional services without filtering the chooser. Select the same device. A request is not a guarantee of access; saved UUIDs and discovered services are separate.</p>
     <label>Search registry <input v-model="search" type="search" spellcheck="false"></label>
-    <ul v-if="matches.length"><li v-for="row in matches" :key="row.uuid">{{ row.name }} <code>{{ row.uuid }}</code> <button :aria-label="`Add ${row.name}`" @click="add(row.uuid)">Add</button></li></ul>
+    <ul v-if="matches.length"><li v-for="row in matches" :key="row.uuid" class="split-row"><span class="row-label">{{ row.name }} <code>{{ row.uuid }}</code></span> <button :aria-label="`Add ${row.name}`" @click="add(row.uuid)">Add</button></li></ul>
     <label>Additional service UUIDs <textarea v-model="draft" spellcheck="false" placeholder="One UUID per line"></textarea></label>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="accessMessage" role="status">{{ accessMessage }}</p>

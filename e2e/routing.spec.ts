@@ -66,6 +66,37 @@ test('settings can refresh and remove saved app data without touching other data
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });
 
+test('label and action rows align at both edges on narrow and wide screens', async ({ page }) => {
+  for (const width of [320, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('?demo#/settings');
+    const rows = page.locator('.settings-action');
+    for (const row of await rows.all()) {
+      const bounds = await row.boundingBox();
+      const label = await row.locator('.row-label').boundingBox();
+      const button = await row.getByRole('button').boundingBox();
+      expect(bounds && label && button).toBeTruthy();
+      expect(label!.x).toBeCloseTo(bounds!.x, 1);
+      expect(button!.x + button!.width).toBeCloseTo(bounds!.x + bounds!.width, 1);
+      expect(label!.x + label!.width).toBeLessThanOrEqual(button!.x);
+    }
+    await page.goto('?demo#/devices');
+    await page.getByRole('button', { name: 'Choose a device' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Gatto demo piano' }).click();
+    await expect(page.getByText('Battery Level', { exact: true })).toBeVisible();
+    const row = page.locator('.inventory-row').filter({ hasText: 'Battery Level' });
+    const rowBounds = await row.boundingBox();
+    const actions = await row.locator('.inventory-actions').boundingBox();
+    expect(actions!.x + actions!.width).toBeCloseTo(rowBounds!.x + rowBounds!.width, 1);
+    await page.getByRole('link', { name: 'Devices', exact: true }).last().click();
+    const device = page.locator('.device-list li').first();
+    const deviceBounds = await device.boundingBox();
+    const action = await device.getByRole('button').boundingBox();
+    expect(action!.x + action!.width).toBeCloseTo(deviceBounds!.x + deviceBounds!.width, 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
 test('hash routes are shareable and legacy scan links return to Devices', async ({ page }) => {
   await page.goto('?demo#/scan');
   await expect(page.getByRole('heading', { name: 'Devices', exact: true })).toBeVisible();
