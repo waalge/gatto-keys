@@ -41,10 +41,10 @@ function connectRow(row: typeof rows.value[number]) {
       <p v-if="error" role="alert">{{ error }}</p>
       <button :disabled="!adapter || selecting || !!error" @click="choose(filter, additional)">Choose</button>
     </section>
-    <ol class="device-list">
-      <li v-for="row in rows" :key="row.id">
+    <ol class="device-list rows">
+      <li v-for="row in rows" :key="row.id" class="list-row">
         <div class="row-label"><strong>{{ row.name }}</strong><span> · {{ row.runtime?.state === 'connected' ? 'Connected' : row.runtime?.state === 'connecting' ? 'Connecting' : row.handle ? 'Disconnected' : 'Handle unavailable' }}</span></div>
-        <button v-if="row.runtime?.state === 'connected' || row.runtime?.state === 'connecting'" @click="open(row.id)">Open</button>
+        <button v-if="row.runtime?.state === 'connected' || row.runtime?.state === 'connecting'" class="icon-button" :aria-label="`Open ${row.name}`" :title="`Open ${row.name}`" @click="open(row.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
         <button v-else-if="row.handle" :disabled="selecting || !row.handle.gatt" @click="connectRow(row)">Connect</button>
         <button v-else :disabled="!adapter || selecting" @click="choose()">Choose again</button>
       </li>

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import PageHead from '../components/PageHead.vue';
 import ExternalIcon from '../components/ExternalIcon.vue';
+import InlineHelp from '../components/InlineHelp.vue';
 import { uuid } from '../bluetooth.ts';
 import { registryEntries } from '../assigned-numbers.mjs';
 
@@ -17,15 +18,16 @@ const matches = computed(() => {
 
 <template>
   <section class="instrument" aria-label="Registry">
-    <PageHead title="Registry" icon="registry" />
+    <PageHead icon="registry">
+      <template #title><div class="page-title-help"><h1>Registry</h1><InlineHelp label="Registry information"><p>Definitions may also be found in the <ExternalIcon href="https://www.bluetooth.com/specifications/gss/" label="Open GATT Specification Supplement in a new tab">GATT Specification Supplement </ExternalIcon>, the <ExternalIcon href="https://www.bluetooth.com/specifications/specs/" label="Open Bluetooth SIG specifications in a new tab">Bluetooth service, profile and Core specifications </ExternalIcon>, or the device manufacturer's documentation.</p></InlineHelp></div></template>
+    </PageHead>
     <label>Find by name, ID or UUID <input v-model="search" type="search" placeholder="e.g. Battery Level or 2a19"></label>
-    <p class="muted">Definitions may also be found in the <ExternalIcon href="https://www.bluetooth.com/specifications/gss/" label="Open GATT Specification Supplement in a new tab">GATT Specification Supplement </ExternalIcon>, the <ExternalIcon href="https://www.bluetooth.com/specifications/specs/" label="Open Bluetooth SIG specifications in a new tab">Bluetooth service, profile and Core specifications </ExternalIcon>, or the device manufacturer's documentation.</p>
-    <ul>
-      <li v-for="result in matches.slice(0, 20)" :key="result.key">
+    <ul class="rows registry-list">
+      <li v-for="result in matches.slice(0, 20)" :key="result.key" class="list-row">
         <a :href="`#/registry/${encodeURIComponent(result.uuid)}`">{{ result.text }}</a>
       </li>
-      <li v-if="!matches.length">No matches.</li>
-      <li v-if="matches.length > 20">{{ matches.length - 20 }} more…</li>
     </ul>
+    <p v-if="!matches.length" class="muted">No matches.</p>
+    <p v-if="matches.length > 20" class="muted">{{ matches.length - 20 }} more…</p>
   </section>
 </template>

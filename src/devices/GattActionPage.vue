@@ -8,6 +8,7 @@ import { gattRun, subscribeOf, nameById } from './sessions.ts';
 import { reserveSubscription } from './subscription-reservations.ts';
 import { run } from '../stores/error.ts';
 import { actionTarget, isLive } from './action-targets.ts';
+import { baseusHint } from './baseus-hints.mjs';
 
 const props = defineProps<{ deviceId: string; token: string }>();
 const target = computed(() => actionTarget(props.deviceId, props.token));
@@ -88,6 +89,20 @@ onBeforeUnmount(() => invalidate());
       </section>
       <section v-else><button v-if="!stop" :disabled="pending || stopping || target.runtime.gattBusy" @click="start">Start</button><button v-else :disabled="stopping" @click="stopWatch">Stop</button></section>
       <pre v-if="result">{{ output }}</pre>
+      <details v-if="baseusHint(target.action, target.service.service.uuid, target.item.characteristic.uuid, !!target.descriptor)">
+        <summary>Baseus protocol hints</summary>
+        <p>These examples come from the third-party baseus-desktop project, not the Bluetooth SIG. Shared UUIDs do not identify this device or establish protocol compatibility. EP10 is not covered; firmware support is unspecified. Do not send commands without verifying your device.</p>
+        <template v-if="target.action === 'write'">
+          <p>The project's example uses these plain command bytes. They are examples, not automatic actions; other models or firmware may use different framing.</p>
+          <ul><li>Bass BC1 / Bowie MC1: <code>BA 02</code> — request battery; <code>BA 01</code> — request status dump</li><li>BP1 Pro ANC: <code>BA 24 01</code> / <code>BA 24 00</code> — game mode on / off</li><li>BP1 Pro ANC: <code>BA 34 00 FF</code> / <code>BA 34 01 68</code> / <code>BA 34 02 FF</code> — ANC off / on / transparency</li></ul>
+          <p>A completed write or acknowledgement does not necessarily establish the resulting state.</p>
+          <a href="https://github.com/elaxptr/baseus-desktop/blob/afa90bd436273d9e75af175b10a7871f35b1fb62/crates/baseus-transport/examples/connect.rs" target="_blank" rel="noopener noreferrer">Command example source</a>
+        </template>
+        <template v-else>
+          <p>For BP1 Pro ANC, the source decodes <code>AA 02 L 00 R 01</code> as left and right battery percentages (the marker bytes are not charging flags), and <code>AA 23 00</code> / <code>AA 23 01</code> as game mode off / on. It describes <code>AA 30</code> as a periodic keepalive, not ANC state. ANC acknowledgements can vary by firmware and may not report the actual mode.</p>
+          <a href="https://github.com/elaxptr/baseus-desktop/blob/afa90bd436273d9e75af175b10a7871f35b1fb62/crates/baseus-protocol/src/models/bp1_pro_anc.rs" target="_blank" rel="noopener noreferrer">Decoder source</a>
+        </template>
+      </details>
     </template>
   </section>
 </template>

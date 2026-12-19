@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import PageHead from '../components/PageHead.vue';
 import InlineHelp from '../components/InlineHelp.vue';
+import ForgetIcon from '../icons/ForgetIcon.vue';
 import { key } from '../bluetooth.ts';
 import { demo } from '../adapter.ts';
 import { useDeviceDirectory, toggleAuto, clearSaved } from '../devices/directory.ts';
@@ -56,7 +57,7 @@ function removeAllData() {
       <label class="check"><input v-model="auto" type="checkbox" class="toggle" role="switch" @change="toggleAuto"> Auto-connect saved choice</label>
       <div class="settings-action">
         <div class="row-label">Saved choice <InlineHelp label="Saved choice"><p>Forgetting the saved choice does not remove browser Bluetooth permissions.</p></InlineHelp></div>
-        <button :disabled="!saved" aria-label="Forget saved choice" @click="clearSaved">Forget</button>
+        <button class="icon-button" :disabled="!saved" aria-label="Forget saved choice" title="Forget saved choice" @click="clearSaved"><ForgetIcon /></button>
       </div>
     </section>
     <section class="settings-section" aria-labelledby="settings-demo">
@@ -67,11 +68,11 @@ function removeAllData() {
       <h2 id="settings-maintenance">Maintenance</h2>
       <div class="settings-action">
         <div class="row-label">App update <InlineHelp label="App update"><p>Check for an app update and reload.</p></InlineHelp></div>
-        <button :disabled="busy" aria-label="Force refresh" @click="forceRefresh">Refresh</button>
+        <button class="icon-button" :disabled="busy" aria-label="Force refresh" title="Force refresh" @click="forceRefresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 9a7.5 7.5 0 0 1 13-2l2 5M4 12l2 5a7.5 7.5 0 0 0 13-2"/></svg></button>
       </div>
       <div class="settings-action">
         <div class="row-label">Saved app data <InlineHelp label="Saved app data"><p>Remove saved app preferences and reload, clearing activity. Browser Bluetooth permissions are managed separately in your browser settings.</p></InlineHelp></div>
-        <button :disabled="busy" aria-label="Remove all data" @click="removeAllData">Remove</button>
+        <button class="icon-button" :disabled="busy" aria-label="Remove all data" title="Remove all data" @click="removeAllData"><ForgetIcon /></button>
       </div>
     </section>
     <p v-if="error" role="alert">{{ error }}</p>

@@ -152,6 +152,8 @@ button:disabled { cursor: default; color: var(--muted); background: var(--subdue
   font: 700 clamp(1.4rem, 4.75vw, 1.75rem)/1.35 Georgia, serif;
 }
 .page-head .buttons { flex: none; }
+.page-title-help { flex: 1; min-width: 0; }
+.page-title-help h1 { display: inline; }
 .icon-button, .back { display: grid; place-items: center; width: 2.5rem; min-height: 2.5rem; padding: 0; flex: none; }
 .back { text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .back:hover { border-color: var(--accent); }
@@ -176,8 +178,10 @@ button:disabled { cursor: default; color: var(--muted); background: var(--subdue
 .segment { display: flex; flex-wrap: wrap; gap: .3rem; }
 .segment button { min-height: 2rem; padding: .15em .6em; font-weight: 500; }
 .segment button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
-.device-list { margin: 0; padding-inline-start: 0; list-style: none; }
-.device-list li + li { margin-top: .45rem; }
+.device-list, .rows { margin: 0; padding: 0; list-style: none; }
+.rows { display: grid; gap: .45rem; }
+.list-row { padding: .55rem .65rem; background: var(--surface); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.registry-list { margin-top: .65rem; }
 /* Rows with a descriptive label and actions keep the actions at the far edge. */
 .split-row, .settings-action, .device-list li { display: flex; align-items: center; gap: .75rem; }
 .row-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }

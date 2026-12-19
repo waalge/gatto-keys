@@ -56,7 +56,7 @@ nextTick(() => { try { const id = sessionStorage.getItem('gatto.action.return');
         <section v-for="(service, i) in runtime?.tree ?? []" :key="i" class="inventory-service">
           <h3>{{ parts(service.service.uuid, 'service').name }} <InlineHelp label="Service identifiers"><p class="ref"><a :href="`#/registry/${encodeURIComponent(service.service.uuid)}`">{{ service.service.uuid }}</a></p></InlineHelp></h3>
           <p v-if="service.error">{{ service.error }}</p>
-          <div v-for="(item, j) in service.characteristics" :key="j" :id="`gatt-row-${i}-${j}`" tabindex="-1" class="inventory-row">
+          <div v-for="(item, j) in service.characteristics" :key="j" :id="`gatt-row-${i}-${j}`" tabindex="-1" class="inventory-row list-row">
             <div class="split-row">
               <div class="row-label"><strong>{{ parts(item.characteristic.uuid, 'characteristic').name }}</strong> <InlineHelp label="Characteristic identifiers and properties"><p class="ref"><a :href="`#/registry/${encodeURIComponent(item.characteristic.uuid)}`">{{ item.characteristic.uuid }}</a></p><p>Reported: {{ properties.filter(p => item.characteristic.properties[p]).join(', ') || 'none' }}. Reported properties do not guarantee access.</p></InlineHelp></div>
               <div class="inventory-actions">
@@ -88,7 +88,7 @@ nextTick(() => { try { const id = sessionStorage.getItem('gatto.action.return');
 <style scoped>
 .inventory-service { margin: 1.5rem 0; }
 .inventory-service h3 { margin-bottom: .5rem; }
-.inventory-row { padding: .65rem 0; border-top: 1px solid var(--border, #ccc); overflow-wrap: anywhere; }
+.inventory-row + .inventory-row { margin-top: .45rem; }
 .inventory-actions { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: flex-end; }
 .inventory-row details { margin-top: .3rem; }
 </style>
