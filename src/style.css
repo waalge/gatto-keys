@@ -153,6 +153,10 @@ button:disabled { cursor: default; color: var(--muted); background: var(--subdue
 }
 .list-label { margin: .65rem 0 .25rem; font-size: .8rem; color: var(--muted); }
 .list-controls { margin: 0 0 .65rem; }
+.demo-lab-disclosure { margin-top: 1rem; }
+.demo-lab-disclosure > summary { cursor: pointer; font-weight: 650; }
+.demo-session-lab input { flex: 1; min-width: 8rem; max-width: 100%; }
+.demo-session-lab ol { overflow-wrap: anywhere; }
 .control-group { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin: .45rem 0; }
 .control-label { flex: none; font-size: .8rem; font-weight: 650; color: var(--muted); }
 .segment { display: flex; flex-wrap: wrap; gap: .3rem; }

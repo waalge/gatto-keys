@@ -5,7 +5,7 @@ import { chooserOptions, key, reason, type Device } from '../bluetooth.ts';
 import { adapter, demo, demoAdapter } from '../adapter.ts';
 import { store } from '../stores/persistence.ts';
 import { run } from '../stores/error.ts';
-import { log } from '../stores/activity.ts';
+import { beginActivity, deviceDetails, errorDetails, log } from '../stores/activity.ts';
 import { connect, useSessions } from './sessions.ts';
 import { nameOf, listDevices } from './directory.ts';
 
@@ -18,6 +18,7 @@ export const scanning = ref(false);
 export const selecting = ref(false);
 export const hits = shallowRef<Device[]>([]);
 const scanController = shallowRef<AbortController | null>(null);
+let finishDemoScan: ReturnType<typeof beginActivity> | undefined;
 
 export const requestError = computed(() => {
   try { chooserOptions({ filter: filter.value, extra: extra.value, standard: standard.value }); return ''; }
@@ -29,9 +30,31 @@ export const options = computed(() => {
 });
 
 function persistScan() { store.setJson(`${key}.scan`, { filter: filter.value, extra: extra.value, standard: standard.value }); }
-export function stopScan() { scanController.value?.abort(); scanController.value = null; scanning.value = false; }
+function chooserDetails(opts: RequestDeviceOptions) {
+  return {
+    allStandardServicesRequested: standard.value,
+    request: {
+      ...('filters' in opts
+        ? { filters: opts.filters.map(filter => ({ services: (filter.services ?? []).map(String) })) }
+        : { acceptAllDevices: true }),
+      optionalServices: (opts.optionalServices ?? []).map(String),
+    },
+  };
+}
+export function stopScan() {
+  scanController.value?.abort();
+  finishDemoScan?.('interrupted', { results: hits.value.length });
+  finishDemoScan = undefined;
+  scanController.value = null;
+  scanning.value = false;
+}
 
-export function scanNext() { persistScan(); scanPage.value = 1; if (demo) startDemoScan(); }
+export function scanNext() {
+  persistScan();
+  scanPage.value = 1;
+  if (demo) startDemoScan();
+  else if (options.value) log('Scan settings confirmed.', { adapterPresent: !!adapter, ...chooserDetails(options.value) });
+}
 function startDemoScan() {
   const opts = options.value;
   if (!opts) return;
@@ -39,7 +62,16 @@ function startDemoScan() {
   scanning.value = true;
   const controller = new AbortController();
   scanController.value = controller;
-  demoAdapter?.scan(device => { hits.value = [...hits.value, device]; }, () => { scanning.value = false; scanController.value = null; }, opts, controller.signal);
+  finishDemoScan = beginActivity('Demo scan', chooserDetails(opts));
+  demoAdapter?.scan(device => {
+    hits.value = [...hits.value, device];
+    log('Demo scan found a device.', deviceDetails(device));
+  }, () => {
+    finishDemoScan?.('completed', { results: hits.value.length });
+    finishDemoScan = undefined;
+    scanning.value = false;
+    scanController.value = null;
+  }, opts, controller.signal);
 }
 
 export function scan() {
@@ -54,10 +86,18 @@ export function scan() {
   return run('Choose/connect', async () => {
     selecting.value = true;
     try {
-      // No await before calling requestDevice: browsers require user activation.
-      const selected = await api.requestDevice(opts);
-      log(`Chooser selected ${nameOf(selected)}.`);
-      await connect(selected);
+      const finish = beginActivity('Browser chooser', chooserDetails(opts));
+      let selected: Device;
+      try {
+        // No await before calling requestDevice: browsers require user activation.
+        selected = await api.requestDevice(opts);
+        finish('completed', deviceDetails(selected));
+      } catch (cause) {
+        // The browser doesn't expose which unselected devices were shown.
+        finish('failed', errorDetails(cause));
+        throw cause;
+      }
+      await connect(selected, 'chooser');
       location.hash = `#/device/${encodeURIComponent(selected.id)}`;
     } finally {
       selecting.value = false;
@@ -77,8 +117,8 @@ export function pickById(id: string) {
     selecting.value = true;
     try {
       demoAdapter?.grant(target, opts);
-      log(`Scan selected ${nameOf(target)}.`);
-      await connect(target);
+      log(`Demo scan selected ${nameOf(target)}.`, deviceDetails(target));
+      await connect(target, 'demo scan');
       hits.value = [];
       location.hash = `#/device/${encodeURIComponent(target.id)}`;
     } finally {

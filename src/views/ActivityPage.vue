@@ -1,6 +1,19 @@
 <script setup lang="ts">
 import PageHead from '../components/PageHead.vue';
-import { activity, clearActivity } from '../stores/activity.ts';
+import { activity, clearActivity, diagnosticReport, droppedActivity } from '../stores/activity.ts';
+
+function downloadDiagnostics() {
+  const report = diagnosticReport();
+  const blob = new Blob([JSON.stringify(report, null, 2), '\n'], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `gatto-diagnostics-${report.exportedAt.replace(/[:.]/g, '-')}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 </script>
 
 <template>
@@ -12,8 +25,15 @@ import { activity, clearActivity } from '../stores/activity.ts';
         </button>
       </template>
     </PageHead>
+    <p class="muted">Diagnostics stay in this tab until you reload or clear them. The download includes device names and service UUIDs but not raw GATT values. Review it before sharing.</p>
+    <p><button type="button" @click="downloadDiagnostics">Download diagnostics</button></p>
+    <p v-if="droppedActivity" class="muted">Older events omitted: {{ droppedActivity }}.</p>
     <ol class="log" aria-label="Newest events first">
-      <li v-for="item in activity" :key="item.id">{{ item.text }}</li>
+      <li v-for="item in activity" :key="item.id">
+        <time :datetime="item.at">{{ new Date(item.at).toLocaleTimeString() }}</time> · {{ item.text }}
+        <template v-if="item.details?.device"> ({{ item.details.device }})</template>
+        <details v-if="item.details"><summary>Details</summary><pre>{{ JSON.stringify(item.details, null, 2) }}</pre></details>
+      </li>
     </ol>
   </section>
 </template>

@@ -5,6 +5,7 @@ import { adapter, demo } from './adapter.ts';
 import { reason } from './bluetooth.ts';
 import { registryRoute, page as active, startRouting, stopRouting } from './route.ts';
 import { labels, dots } from './runtime.ts';
+import { beginActivity, errorDetails, log } from './stores/activity.ts';
 import { toasts, dismissToast } from './stores/toast.ts';
 import { useSessions, disconnectAll } from './devices/sessions.ts';
 import { useWatch, stopWatch } from './devices/watch.ts';
@@ -35,11 +36,19 @@ const readout = computed(() => {
 
 async function refreshAvailability() {
   if (!adapter?.getAvailability) return;
-  try { availability.value = await adapter.getAvailability() ? 'Browser reports Bluetooth available.' : 'Browser reports Bluetooth unavailable.'; }
-  catch (cause) { availability.value = reason(cause); }
+  const finish = beginActivity('Check Bluetooth availability');
+  try {
+    const available = await adapter.getAvailability();
+    availability.value = available ? 'Browser reports Bluetooth available.' : 'Browser reports Bluetooth unavailable.';
+    finish('completed', { available });
+  } catch (cause) {
+    availability.value = reason(cause);
+    finish('failed', errorDetails(cause));
+  }
 }
 
 onMounted(() => {
+  log('Device Manager opened.', { mode: demo ? 'demo' : 'browser', secureContext: isSecureContext, adapterPresent: !!adapter });
   startRouting();
   if (!demo) {
     adapter?.addEventListener?.('availabilitychanged', refreshAvailability);
@@ -80,7 +89,7 @@ onBeforeUnmount(() => {
     <DevicesRoot v-show="active === 'device'" />
     <RegistryPage v-show="active === 'registry' && !registryRoute" />
     <RegistryEntryPage v-show="active === 'registry' && registryRoute" />
-    <ActivityPage v-show="active === 'activity'" />
+    <ActivityPage v-if="active === 'activity'" />
     <SettingsPage v-show="active === 'settings'" />
     <FaqPage v-if="active === 'faq'" />
     <section v-if="active === 'unknown'" class="instrument"><h1>Page not found</h1><a href="#/devices">Devices</a></section>

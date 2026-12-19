@@ -12,8 +12,7 @@ import { labelParts, type Device } from '../bluetooth.ts';
 import { route } from '../route.ts';
 import { dots, type Runtime } from '../runtime.ts';
 import { run } from '../stores/error.ts';
-import { log } from '../stores/activity.ts';
-import { useSessions, connect, gattRun, subscribeOf, inspect, revoke, adjustSubscriptions, nameById } from './sessions.ts';
+import { useSessions, connect, disconnect, gattRun, subscribeOf, inspect, revoke, adjustSubscriptions, nameById } from './sessions.ts';
 import { useDeviceDirectory, nameOf, rename } from './directory.ts';
 import { useWatch, watchAdvertisements } from './watch.ts';
 import { selecting } from './scan.ts';
@@ -57,8 +56,8 @@ const locked = computed(() => selecting.value || managing.value);
 const pageGattRun = computed(() => pageRuntime.value ? gattRun(pageRuntime.value) : undefined);
 const pageSubscribe = computed(() => pageRuntime.value ? subscribeOf(pageRuntime.value) : undefined);
 
-function pageConnect() { if (pageDevice.value) void run('Connect', () => connect(pageDevice.value!)); }
-function pageDisconnect() { pageRuntime.value?.session.disconnect(); }
+function pageConnect() { if (pageDevice.value) void run('Connect', () => connect(pageDevice.value!, 'manual')); }
+function pageDisconnect() { if (pageRuntime.value) disconnect(pageRuntime.value); }
 function pageRename(value: string) { if (pageDevice.value) rename(pageDevice.value, value); }
 function pageInspect() { if (pageRuntime.value) void inspect(pageRuntime.value); }
 function pageWatch() { if (pageDevice.value) void watchAdvertisements(pageDevice.value); }
@@ -122,7 +121,7 @@ function pageSubscription(delta: number) { if (pageRuntime.value) adjustSubscrip
       <h2 id="services-heading">Services</h2>
       <p v-if="!pageRuntime || pageRuntime.gattStatus" aria-live="polite">{{ pageRuntime ? pageRuntime.gattStatus : 'Connect to inspect.' }}</p>
       <template v-if="pageRuntime && pageGattRun && pageSubscribe">
-        <section v-for="(entry, i) in pageRuntime.tree" :key="i" class="service-card">
+        <section v-for="(entry, i) in pageRuntime.tree" :key="`${route}:${i}`" class="service-card">
           <div class="service-header">
             <button class="service-toggle" :aria-expanded="openServices.has(i)" @click="toggleService(i)"><span class="service-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="8.5" y="14" width="7" height="7"/><path d="M6.5 10v2h11v-2M12 12v2"/></svg></span><span class="service-title">{{ serviceParts(entry).known ? serviceParts(entry).name : `[Unknown] - ${serviceParts(entry).uuid}` }}</span></button>
             <InlineHelp v-if="serviceParts(entry).known" label="Service identifiers">
@@ -135,11 +134,12 @@ function pageSubscription(delta: number) { if (pageRuntime.value) adjustSubscrip
           <div v-show="openServices.has(i)" class="service-content">
           <p v-if="entry.error">{{ entry.error }}</p>
           <GattValue v-for="(item, j) in entry.characteristics" :key="j" :target="item.characteristic" :characteristic="item.characteristic"
-            :disabled="pageRuntime.gattBusy" :run="pageGattRun" :subscribe="pageSubscribe"
-            @log="log" @subscription="pageSubscription">
+            :service-uuid="entry.service.uuid" :characteristic-uuid="item.characteristic.uuid"
+            :disabled="pageRuntime.gattBusy" :run="pageGattRun" :subscribe="pageSubscribe" @subscription="pageSubscription">
             <p v-if="item.error">Descriptors: {{ item.error }}</p>
             <GattValue v-for="(descriptor, k) in item.descriptors" :key="k" :target="descriptor"
-              :disabled="pageRuntime.gattBusy" :run="pageGattRun" :subscribe="pageSubscribe" @log="log" />
+              :service-uuid="entry.service.uuid" :characteristic-uuid="item.characteristic.uuid"
+              :disabled="pageRuntime.gattBusy" :run="pageGattRun" :subscribe="pageSubscribe" />
           </GattValue>
           </div>
         </section>

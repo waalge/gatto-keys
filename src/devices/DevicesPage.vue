@@ -3,7 +3,8 @@ import { computed, ref } from 'vue';
 import PageHead from '../components/PageHead.vue';
 import DeviceRow from '../components/DeviceRow.vue';
 import { labels, dots } from '../runtime.ts';
-import { adapter } from '../adapter.ts';
+import { adapter, demo } from '../adapter.ts';
+import DemoSessionLab from '../components/DemoSessionLab.vue';
 import { useSessions, nameById } from './sessions.ts';
 import { useDeviceDirectory, lastConnected } from './directory.ts';
 defineEmits<{ scan: [] }>();
@@ -85,5 +86,9 @@ function when(stamp: number) {
       </li>
     </ol>
     <p v-if="!visible.length" class="muted">No devices.</p>
+    <details v-if="demo" class="demo-lab-disclosure">
+      <summary>Try the demo byte session</summary>
+      <DemoSessionLab />
+    </details>
   </section>
 </template>

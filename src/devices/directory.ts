@@ -5,6 +5,7 @@ import { ref, shallowRef } from 'vue';
 import { key, type Device } from '../bluetooth.ts';
 import { adapter } from '../adapter.ts';
 import { store } from '../stores/persistence.ts';
+import { beginActivity, errorDetails } from '../stores/activity.ts';
 
 export interface CacheEntry { id: string; name?: string; lastConnected?: number }
 
@@ -48,7 +49,17 @@ export function clearSaved() { saved.value = null; store.remove(key); }
 export function toggleAuto() { auto.value ? store.set(`${key}.auto`, 'yes') : store.remove(`${key}.auto`); }
 export async function listDevices() {
   const ticket = ++listRequest;
-  const list = await adapter?.getDevices?.() ?? [];
+  let list: Device[] = [];
+  if (adapter?.getDevices) {
+    const finish = beginActivity('List browser-granted devices');
+    try {
+      list = await adapter.getDevices();
+      finish('completed', { count: list.length });
+    } catch (cause) {
+      finish('failed', errorDetails(cause));
+      throw cause;
+    }
+  }
   if (ticket === listRequest) {
     devices.value = list;
     for (const item of list) upsertCache(item);

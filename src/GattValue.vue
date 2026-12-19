@@ -5,15 +5,18 @@ import InlineHelp from './components/InlineHelp.vue';
 import SendIcon from './icons/SendIcon.vue';
 import gssData from './gss.json';
 import { decodeUtf8, isUtf8Value } from './value-format.mjs';
+import type { DiagnosticDetails } from './stores/activity.ts';
 
 const props = defineProps<{
   target: Characteristic | Descriptor;
   characteristic?: Characteristic;
+  serviceUuid: string;
+  characteristicUuid: string;
   disabled: boolean;
-  run: (label: string, operation: () => Promise<void>) => Promise<void>;
-  subscribe: (target: Characteristic, listener: EventListener) => Promise<(() => Promise<void>) | null>;
+  run: (label: string, operation: () => Promise<DiagnosticDetails | void>, details: DiagnosticDetails) => Promise<void>;
+  subscribe: (target: Characteristic, listener: EventListener, details: DiagnosticDetails) => Promise<(() => Promise<void>) | null>;
 }>();
-const emit = defineEmits<{ log: [text: string]; subscription: [delta: number] }>();
+const emit = defineEmits<{ subscription: [delta: number] }>();
 const drafts = ref({ write: '', writeWithoutResponse: '' });
 const textDrafts = ref({ write: '', writeWithoutResponse: '' });
 const format = ref<'hex' | 'utf8'>('hex');
@@ -47,31 +50,43 @@ const canWriteWithoutResponse = computed(() => !!props.characteristic?.propertie
 const canSubscribe = computed(() => !!(props.characteristic?.properties.notify || props.characteristic?.properties.indicate) && !!props.characteristic?.startNotifications && !!props.characteristic?.stopNotifications);
 
 function value(keys: ValueKey[], label: string, data: DataView | Uint8Array) {
-  const raw = hex(data);
   const bytes = data instanceof DataView ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : data;
   for (const key of keys) lastValues.value[key] = { label, bytes: new Uint8Array(bytes) };
-  emit('log', `${label} ${props.target.uuid}: ${raw.slice(0, 240) || '(empty)'}${raw.length > 240 ? '…' : ''}`);
+}
+function attributeDetails(): DiagnosticDetails {
+  return {
+    serviceUuid: props.serviceUuid,
+    characteristicUuid: props.characteristicUuid,
+    ...(props.characteristic ? {} : { descriptorUuid: props.target.uuid }),
+  };
 }
 function read() {
-  return props.run('Read', async () => value(['read'], 'Read', await props.target.readValue()));
+  const target = props.target;
+  return props.run('Read', async () => {
+    const data = await target.readValue();
+    value(['read'], 'Read', data);
+    return { byteCount: data.byteLength };
+  }, attributeDetails());
 }
 function write(method: 'writeValueWithResponse' | 'writeValueWithoutResponse', label: string) {
   let bytes: ReturnType<typeof parseHex>;
   const prop = method === 'writeValueWithResponse' ? 'write' : 'writeWithoutResponse';
   try { bytes = supportsUtf8.value && format.value === 'utf8' ? new TextEncoder().encode(textDrafts.value[prop]) : parseHex(drafts.value[prop]); inputErrors.value[prop] = ''; }
   catch (cause) { inputErrors.value[prop] = cause instanceof Error ? cause.message : String(cause); return; }
+  const characteristic = props.characteristic!;
   return props.run(label, async () => {
-    await props.characteristic![method]!(bytes);
+    await characteristic[method]!(bytes);
     value([prop], label, bytes);
-  });
+  }, { ...attributeDetails(), byteCount: bytes.byteLength });
 }
 function toggle() {
-  return props.run('Subscription', async () => {
-    if (stop.value) {
-      await stop.value();
+  const details = attributeDetails();
+  const unsubscribe = stop.value;
+  return props.run(unsubscribe ? 'Stop subscription' : 'Start subscription', async () => {
+    if (unsubscribe) {
+      await unsubscribe();
       stop.value = null;
       emit('subscription', -1);
-      emit('log', `Unsubscribed ${props.target.uuid}.`);
     } else if (props.characteristic) {
       const characteristic = props.characteristic;
       stop.value = await props.subscribe(characteristic, () => {
@@ -81,13 +96,11 @@ function toggle() {
           if (characteristic.properties.indicate) keys.push('indicate');
           value(keys, 'Update', characteristic.value);
         }
-      });
-      if (stop.value) {
-        emit('subscription', 1);
-        emit('log', `Subscribed ${props.target.uuid}.`);
-      }
+      }, details);
+      if (stop.value) emit('subscription', 1);
+      return { subscribed: !!stop.value };
     }
-  });
+  }, details);
 }
 </script>
 

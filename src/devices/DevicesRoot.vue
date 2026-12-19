@@ -26,7 +26,7 @@ onMounted(() => {
   void run('Restore saved choice', async () => {
     await listDevices();
     const rememberedDevice = devices.value.find(item => item.id === saved.value);
-    if (auto.value && rememberedDevice && !(selecting.value || managing.value)) await connect(rememberedDevice);
+    if (auto.value && rememberedDevice && !(selecting.value || managing.value)) await connect(rememberedDevice, 'auto reconnect');
   });
 });
 </script>

@@ -26,12 +26,13 @@ test('service cards expand independently and property I/O stays in its widget', 
   await battery.getByLabel('Help: Characteristic identifiers').click();
   await expect(battery.getByText('org.bluetooth.characteristic.battery_level')).toBeVisible();
   await battery.getByLabel('Help: Characteristic identifiers').click();
-  const descriptor = battery.getByRole('button', { name: 'Characteristic User Description', exact: true }).locator('xpath=ancestor::div[contains(@class, "gatt-item")][1]');
+  const descriptorToggle = battery.getByRole('button', { name: /Characteristic User Description/ });
+  const descriptor = descriptorToggle.locator('xpath=../..');
   await expect(descriptor.getByText('org.bluetooth.descriptor.gatt.characteristic_user_description')).not.toBeVisible();
   await descriptor.getByLabel('Help: Descriptor identifiers').click();
   await expect(descriptor.getByText('org.bluetooth.descriptor.gatt.characteristic_user_description')).toBeVisible();
   await descriptor.getByLabel('Help: Descriptor identifiers').click();
-  await descriptor.getByRole('button', { name: 'Characteristic User Description', exact: true }).click();
+  await descriptorToggle.click();
   await descriptor.getByRole('button', { name: 'Read', exact: true }).click();
   await expect(descriptor.locator('pre')).toHaveText('Read: 25');
   await custom.getByText('a8a00002-27a3-4e0d-9225-6bb821b00100', { exact: true }).click();

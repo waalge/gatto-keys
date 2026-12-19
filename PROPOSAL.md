@@ -1,106 +1,96 @@
-# Proposal: A bidirectional device PWA
+# Gatto: from GATT inspector to device controls
 
-## Goal
+## Two reference devices
 
-Give users an installable browser interface for sending data to a device and receiving data back. Start with BLE and a simple text input, but separate GATT access, application sessions, device protocols, and user-facing I/O so new controls and views do not require transport changes. Use commands for addressed operations and pub/sub for observing events and state; neither requires an external broker.
+### ESP32-C3: a controlled, bidirectional example
 
-The existing app is archived at `archive/gatto-keys/` as a reference for GATT writes, ordered sending, text encoding, and extra-key mappings. The current device manager provides generic GATT inspection; it does not yet implement the application session or secure transport described below. No settings migration from the archived app is planned.
+Use a small BLE GATT firmware we control. Give it a write-with-response characteristic for commands and a readable, notifiable characteristic for reported state. Start with a logical on/off flag (also drive an LED if the board supports it). The user sees **On**, **Off**, and the state reported by the device, not hex fields. The GATT write result and the device's reported state are separate: a completed write is not grounds to flip the displayed state. Agree on UUIDs, a small wire format and payload limits with the firmware before implementing the binding.
 
-## Architecture
+### Wireless headphones: discover what an existing device exposes
 
-```text
-Byte-entry layout → mapping → byte destination ─┬→ raw GATT characteristic
-                                               └→ application-session capability
-Output views ← state / events ← application session
-                                     ↕
-                              profile / protocol
-                                     ↕
-                        secure middleware, if required
-                                     ↕
-                           designated GATT access
-                                     ↕
-                              device firmware
+Start with one exact model, firmware version and target browser. Inspect what BLE services are both exposed by the headphones and accessible to Web Bluetooth. A readable Battery Level, for example, could support a battery indicator, with live updates if notifications are supported. Add a headphone control only if the model exposes an accessible, documented writable BLE control and we can verify its effect or response. A read-only result is a useful finding, not evidence that writes work. This GATT interface does not provide access to the OS's Bluetooth audio playback, microphone routing or media controls. If the goal is audio rather than control/status data, evaluate that separately.
 
-Generic GATT inspection ────────────────────→ GATT access
-```
+## Raw access and device modules
 
-The raw destination bypasses the application session and any application security. A profile may expose a byte destination, but a capability with higher-level commands need not pretend to be one. The optional security layer protects only the application protocol that uses it. This diagram describes logical boundaries, not necessarily separate modules or a fixed wire-message format.
+The inspector stays available for raw diagnostics. Use the demo piano's writable scratch characteristic to prove that selecting a live target, writing bytes and reading them back all go through the same GATT boundary. Any raw composer shows the device, service, characteristic and write mode before Send and labels the operation **raw GATT write (no application-layer encryption)**. The [archived keyboard app](archive/gatto-keys/) is a reference for optional terminal controls, not a prerequisite for a device-specific panel.
 
-A **device profile** selects the characteristics and protocol for a compatible device and declares the capabilities and security policy it supports. A protocol plugin translates between application messages and the device's wire format. I/O plugins provide controls or views for capabilities without needing to know GATT UUIDs. Start with built-in modules and explicit interfaces; external plugin installation and an external message broker are not prerequisites.
+The lesson from Zigbee2MQTT is to separate device access, protocol translation and user-facing capabilities. GATT properties advertise possible operations, not what they mean. Offer built-in device panels as alternatives to raw input: the device module binds a known protocol to live targets and exposes named actions and reported state; the panel renders those without knowing UUIDs or moving bytes. Start with explicit activation and concrete modules, not a plugin loader, a generic command bus or a universal list of actions.
 
-An **application session** owns the lifecycle of a profile on a particular device: setup, readiness, routing commands and events, and cleanup. It exposes capability-specific commands with a destination and an explicit success or failure. It publishes events such as received messages and session state to interested views. Device and session identity must accompany events so simultaneous devices do not get mixed up. Subscriptions are removed when their owner or session ends. Current state may be made available to new subscribers, but commands and transient events are not silently replayed or persisted across reconnects.
+## Boundaries and ownership
 
-Keep **BLE connected** distinct from **application ready** and, for secure profiles, **secure session ready**. On disconnect, stop delivery, clear pending operations and subscriptions, discard secure state, and report that the application session is unavailable. A reconnect starts a fresh session; it must not silently resend old input. A GATT write acknowledgment confirms the write operation, not that the device processed an application command.
+### Byte composition (sans-I/O)
 
-The secure session is a stateful middleware boundary: it authenticates the peer, protects and validates messages, and handles framing and session lifecycle, using a protocol also implemented by the firmware. A profile that requires security must block application traffic until the secure session is ready and must never fall back to plaintext. Generic GATT inspection remains separate: it operates directly on browser-accessible GATT attributes and is not automatically protected by the application secure session.
+Owns layout data, action-to-byte mapping, the draft and its revision. It uses plain values and explicit actions: text is encoded as UTF-8, and a mapped button contributes its bytes. Both append to the same draft. A submission snapshots the draft.
 
-The archived keyboard is a reference for terminal-byte mappings and a compatible plaintext GATT destination, not a design for the new keyboard UI. Its keys produce terminal bytes, not HID reports; a plaintext profile must be presented as such. A receive characteristic and compatible firmware behavior need confirmation before promising a bidirectional console. A future secure profile may reuse input controls while using a different protocol and session policy.
+### Feature controllers and device modules
 
-Keep input composition separate from the destination. A native text input and configurable action buttons can produce text or explicit actions; a mapping translates them into terminal bytes or another supported protocol. A generic byte composer can target a selected writable GATT characteristic, while a compatible application session can provide a different destination. Raw GATT writes do not automatically pass through application encryption. Keyboard-like controls do not themselves implement standard HID or imply that the browser can act as a BLE keyboard peripheral.
+The raw composer controller owns explicit destination selection, draft lifetime and submission state. It takes user intents, exposes a view model, and submits a snapshot to the bound destination.
 
-## Working contract and lifecycle sketch
+A device module declares the service, characteristics and operations it needs. On activation, it resolves those prerequisites to live references and reports why it is unavailable if they aren't met. Matching UUIDs alone don't prove protocol compatibility. The module encodes typed commands and decodes device data using pure functions; a connection-scoped binding performs reads, writes and subscriptions through shared GATT access. Neither controller nor module handles Web Bluetooth objects directly.
 
-The following is a proposal to test, not a settled API or a requirement to build a plugin system:
+The first ESP32-C3 binding exposes `setOn(boolean)` and reported state (`unknown`, `on` or `off`) to the panel. Subscribe and read initial state before enabling commands. Don't let a late initial read overwrite a notification received while that read was pending. On disconnect or deactivation, drop the subscription and invalidate the binding. Late notifications and results can't update a successor binding, and no commands are replayed. A headphone battery panel needs read access and can work without notifications or a send action.
 
-- **Byte destination:** a session-bound, explicitly selected target accepts an immutable snapshot of bytes and returns an asynchronous outcome. Its identity and readiness are visible to the composer; it does not interpret layout or modifiers. A raw characteristic adapter and a profile-provided byte capability can both satisfy this boundary, while advertising their different security and delivery semantics.
-- **Profile:** built-in definitions describe compatibility, required accessible characteristics, capabilities and security policy. Selection may initially be explicit; a UUID match alone is not proof of protocol compatibility or device identity. Activation checks prerequisites and reports why it cannot proceed. Browser service grants can limit what is discoverable.
-- **Application session:** one active profile per device is a proposed initial restriction, not a limit on connected devices. It borrows the existing device connection rather than owning the physical link. Switching profiles closes the old application session; disconnect invalidates its capabilities. Neither action should disconnect the underlying link merely because a view unmounts. A new connection creates a new application-session identity, so late completions and events cannot affect its successor.
-- **Commands and observation:** commands are addressed to a specific session and capability and return an outcome to their caller. Observable state has a current snapshot plus updates; transient received events are delivered only to current subscribers. Subscribers can unsubscribe independently; closing a session ends its subscriptions. No broker or global unscoped event bus is necessary.
-- **Shared GATT access:** raw inspection remains available alongside a profile, but access to the same characteristic can interfere with profile traffic or notification ownership. Coordination of operations and shared subscriptions is needed before claiming safe concurrent use; until then, surface conflicts rather than assuming isolation. Raw writes are explicitly outside profile security.
+### Vue views
 
-### Delivery and draft: candidate semantics
+Own rendering, focus, native input, accessibility and transient presentation state. They translate UI events into intents and render outcomes. They don't implement byte mapping, delivery policy or connection lifetime.
 
-- Serialize submissions to the same destination in acceptance order. Limit pending work and report rejection when unavailable or full; do not create an unbounded offline queue. A reconnect never resumes an old queue. Ordering across different destinations or raw inspector writes is not implied.
-- Each accepted send retains its own byte snapshot. A successful result means only the level of acceptance the destination can actually establish—for example, a browser GATT write completed, not that firmware processed the data. An in-flight operation at disconnect may have an **unknown** outcome; queued operations not started can be reported as **not sent**. Do not automatically retry either.
-- If one send is split into writes, a failure can leave a prefix delivered and the remainder unsent, with the boundary potentially uncertain. Expose confirmed progress only when the transport can support it; never present the entire operation as definitely unsent merely because it failed. Chunking, payload limits and any application acknowledgments depend on the profile and firmware.
-- A batch send uses a snapshot; edits made while it is in flight must not be erased by its completion. Preserve or clearly account for unsent bytes on failure, and show any ambiguous outcome rather than encouraging an automatic resend. Exact draft-clearing and manual recovery UX remain open. A nonempty draft must not be silently sent or discarded on mode change, profile change or disconnect.
-- Viewing or switching formats leaves the byte draft unchanged. A possible safe starting point is to make lossy UTF-8 views read-only and direct byte edits to a lossless representation, but this needs a user decision. Invalid edits must not silently replace the byte draft.
+### Bound byte destination
 
-Ctrl is one-shot, but exactly when it is consumed, Shift's lifecycle, and how paste, IME commits, multi-character input and unsupported combinations interact with modifiers remain open. Layouts should be able to express unsupported mappings without silently producing a different command.
+Binds one live target and write mode. It provides a display identity, readiness and `send(bytes) → Promise<outcome>`. It snapshots accepted bytes and delegates to shared GATT access. Callers needn't know UUIDs and can't change the destination's lifetime.
 
-### Fit with the current manager
+### Shared GATT access
 
-`src/devices/sessions.ts` already maintains one runtime per device, and `DeviceSession` in `src/bluetooth.ts` owns connection cleanup and guards some asynchronous work with an epoch. It is a GATT connection session, not yet an application session or a queued byte destination. `src/GattValue.vue` performs direct characteristic operations through the existing GATT runner; those writes do not pass through a profile. Its separate text and hex input drafts are not a canonical byte draft for the proposed composer. Notification sharing and coordination between a profile and the inspector need design work; the present subscription helper starts and stops notifications per subscription.
+Owns live browser objects, discovery, target resolution, operation admission, and connection and subscription lifetimes. The inspector and destination use the same explicit read, write and subscription operations. The interface returns results to callers; it doesn't show toasts.
 
-## Phase 1 — Connection management
+A discovery snapshot contains service, characteristic and descriptor instances, UUIDs, reported properties and discovery errors as data, not methods on live objects. Use instance references rather than UUIDs or tree indexes as operation identities. A saved UUID selector, if we add one later, is configuration to resolve explicitly, not a live reference. Disconnect or replacement of the discovery tree invalidates its old references; reconnect doesn't rebind a destination. The runtime owns notification cleanup. For the first device module, give each live notification target one owner at a time; if the inspector or module already owns it, surface the conflict rather than sharing start/stop calls. Keep the restriction on rediscovery with active subscriptions, including module subscriptions.
 
-Build on the existing device manager's choosing, connecting, and GATT inspection. Add a profile-specific byte interface over designated characteristics, keeping browser and GATT details behind a session interface that sends bytes, delivers received bytes, and reports connection state. Use a fake session for UI and lifecycle tests; verify actual behavior on supported hardware and a browser with Web Bluetooth.
+### Write outcomes and concurrency
 
-Confirm the firmware's service and characteristic IDs, write mode, receive path, and message size limits. A GATT write acknowledgment is not a device message. If a profile requires inbound bytes, it becomes ready only after the required receive subscription succeeds; a write-only profile need not claim bidirectional readiness. A receive characteristic or firmware change may be needed for a bidirectional profile, but has not yet been confirmed.
+For raw writes and module commands, distinguish these transport outcomes with enough detail to explain what happened:
 
-**Candidate acceptance:** A fake destination exercises readiness, ordering, failures and disconnect without hardware. On supported hardware, a diagnostic screen sends test bytes and, if the firmware supports it, displays received data. Disconnect reports pending outcomes honestly, cleans up subscriptions and allows a fresh session without replay. Label plaintext destinations explicitly; they are distinct from, not a fallback for, secure profiles.
+- **Not sent:** no browser write was issued, e.g. busy, stale target or unsupported mode.
+- **Write completed:** the browser's write-with-response operation resolved while the target was current.
+- **Delivery unknown:** a browser write was issued, but failed or lost its connection before completion could be established.
 
-## Phase 2 — Extensible I/O
+Reject competing operations at the shared per-device GATT guard for this slice. Do not add a queue or treat invalidating a user-facing attempt as cancellation of the browser call. If an old call is still settling, don't release its guard early to start work on the successor connection. A late completion may release its own guard, but cannot update the successor's data or turn an invalidated attempt into success. No automatic retries or replay.
 
-Define application-session and capability interfaces for addressed commands, observable state, and published events. A new application protocol may need a small, versioned message envelope shared with firmware; a legacy profile need not pretend its existing byte protocol uses one. Route commands through the selected profile and session, and publish decoded inbound events to interested output views. Define payload limits, error reporting, subscription cleanup, and how unsupported or malformed messages are handled. Start with a simple receive viewer where the device supports inbound data.
+## Build order and acceptance
 
-**Acceptance:** The viewer displays a fake device message and, where supported, a real device message. Unknown or malformed messages do not break the connection UI; events remain scoped to their device and session; and a new handler can be added without changing BLE code. Tests cover multiple subscribers, cleanup, disconnect, and no replay of transient traffic.
+### 1. Prove the seam in the existing inspector
 
-## Phase 3 — Composable input layouts
+Introduce plain discovery data and live instance references for the inspector. Move direct attribute operations behind the GATT boundary; use the inspector write as the first result-preserving path. Split operation admission from `gattRun`'s toast/log wrapper rather than calling that wrapper from a destination. Reads, discovery and subscription setup/teardown continue to share the same guard. Retain existing inspector behavior; this isn't a redesign of its editors.
 
-Use the device's native keyboard for text entry rather than recreating a full keyboard. Provide first-class, configurable input layouts made from a text or bytestring composer and supplemental buttons. A terminal-oriented layout can add Esc, Tab, Ctrl, Shift and arrow keys; an arrow-only layout can omit text input altogether. Layout definitions should make small, purpose-built controls straightforward to add without building a new input view. Keep the layout, byte mapping, and destination distinct so compatible controls can be reused.
+Use controlled adapter promises to prove that a busy conflict or stale reference doesn't reach the browser, a rejected write doesn't appear successful, and a disconnect during a write reports uncertainty. Rediscover or reconnect and verify that late completions cannot alter the new tree, old references cannot write, and the guard can admit new work once the previous call settles.
 
-The keyboard here is a **byte-entry widget**: text and sendable buttons map to bytes, including Esc and arrows. Ctrl and Shift modify the mapping rather than producing bytes themselves; Ctrl is one-shot. Specify the modifier lifecycle and how mappings handle unsupported combinations and multi-character input.
+### 2. Prove raw I/O on the demo adapter
 
-Apply one clearly visible send policy to all generated bytes, whether from text or a button:
+Add a browser test that selects the demo piano's scratch characteristic, writes known bytes, and verifies the exact value via an inspector read. The existing raw inspector can drive this test. Don't block the device panel on a keyboard composer.
 
-- **Instant send:** send generated bytes as input occurs. For native text, use committed insertions, including paste; do not resend the whole field or send intermediate IME composition.
-- **Send on click:** accumulate generated bytes in order in a visible draft and send only when the user selects Send. Add no implicit newline.
+#### Optional keyboard composer
 
-Users can configure input formats and how the resulting bytes are represented; do not mandate either a text or hex editor. The underlying draft is bytes, including non-text bytes, regardless of the selected representation. UTF-8 representation is intentionally lossy for invalid sequences; displaying or switching representations must not alter the underlying bytes. Define format validation and editing behavior, including how edits to a lossy representation affect the byte draft.
+If added, the composer uses the same GATT write path:
 
-Do not infer remote delete or cursor commands from local text edits; use explicit controls where needed. Do not silently queue or replay input across disconnects. If a send fails, make clear what was not confirmed rather than retrying automatically. Define how mode changes affect a nonempty draft without silently sending or discarding it.
+- Explicitly select a discovered characteristic that supports **write with response**; even a sole candidate isn't preselected for sending. The inspector may still offer other modes. No raw write fallback.
+- Use a native text field with an **Add text** action as the first commit boundary. Add only the committed value, not intermediate IME input or individual key events. Pasting works through the same field. Supply two supplemental buttons (Esc and Up) through a small layout and mapping. Every add action appends bytes in order; nothing adds an implicit newline. A hex preview is read-only; text staging is not the byte draft.
+- Send on click only. Allow one submission at a time and one small write per submission, with no chunking. Start with a 20-byte console draft limit to keep this demonstration small; that's a UI constraint, not a claim about the browser, BLE or firmware limits. Reject an append that would exceed the limit without partially adding it.
+- Keep the draft on both failure outcomes. On completion, clear it only if it still matches the submitted revision and destination; a later edit is not part of that write. Retain the draft in memory on disconnect or target change. Require explicit selection of a fresh target and confirmation before sending a retained draft to it. Never resend just because a link returned.
 
-**Acceptance:** On a phone, typing and paste work through the native keyboard. A terminal-style layout and an arrow-only layout can be defined without a bespoke view. Text and mapped buttons follow the same send policy and retain byte order. Tests cover composition, paste, modifiers, mode changes, failures, and connection loss, including no duplicate sends.
+Test mapping and draft behavior without Vue or Bluetooth. Test the controller against a fake destination, including a newer draft edit during a send and old results arriving after selection changes. `src/destination.ts` and the independent demo session lab are experiments; reuse their tests or code where they fit, but don't make their queue or session API a dependency of the console.
 
-## Phase 4 — Optional authenticated, encrypted transport
+If the composer is included, test committed text plus a control button (e.g. `Hi` followed by Esc is `48 69 1b`), exact readback and draft retention on disconnect.
 
-Encryption is an additional capability, not a prerequisite for the preceding phases. If a secure profile is pursued, evaluate Noise over the byte connection with QR-based verification of the device key. Agree with firmware on peer identity and first-use trust, controller enrollment if required, key storage and reset, and framing across BLE size limits. A QR code can identify the expected key; the handshake must prove possession. Document the trust model before selecting the protocol.
+### 3. Ship the ESP32-C3 state panel
 
-Distinguish **BLE connected** from **secure session ready** and **application ready**. For a secure profile, block app traffic until the handshake succeeds; discard session state when the link drops and establish a new secure session on reconnect. Do not fall back to plaintext. Explicitly selected plaintext destinations remain separate.
+Add a simulated ESP32-C3 to the demo adapter with the same command and state contract as the intended firmware. In the browser test, activate the panel, read its initial state, send On, and verify that the panel changes only after a device notification. Test an unsolicited state change to prove receiving isn't just a write callback. Use controlled adapter tests for a failed subscription, inspector ownership conflict, malformed notification and disconnect with late data. On reconnect, the new binding starts from freshly read state; it never replays a command. Repeat the round trip on the board in the target browser before claiming hardware support.
 
-**Acceptance, if pursued:** Browser and firmware exchange encrypted messages in both directions. Tests cover handshake failure, a wrong peer identity, tampered messages, and reconnect. No application data is sent before the secure session is ready.
+### 4. Check the headphones in parallel
 
-## First milestone
+Use the inspector on the selected model to record accessible services, actual reads/notifications, and any known, documented write operation. This investigation doesn't block the ESP32-C3 panel. If only battery is available, implement a read-only battery panel as the second example. Claim bidirectional support only after verifying both directions on that model. If no useful BLE capability is accessible, record that limit rather than inventing a module. See [BACKLOG.md](BACKLOG.md) for features beyond these examples.
 
-First agree the byte-destination and session boundaries and exercise them with a small fake destination and representative layouts; this can be a design and test milestone before hardware-specific implementation. In parallel, confirm the target browser/device combination and firmware's write and receive behavior. Hardware results determine whether a real-device round trip is possible and inform any later secure-session design. The phase order and whether a secure profile is in scope remain decisions, not prerequisites for a useful raw or explicitly plaintext byte destination. Full keyboard parity, additional transports, external plugin installation, and a richer set of output views are outside this proposal.
+## Package boundaries: start in one package
+
+Keep the existing npm/Vite package for this slice. Give new or changed code clear module boundaries as it moves, rather than reorganizing the whole app first. For example, put pure composition rules in `src/core/`, GATT access and handle ownership in `src/gatt/`, and feature/controller wiring near the app's device and console views. The dependency direction is **views → controllers → core and I/O interfaces**. Only the GATT implementation and its adapters touch Web Bluetooth handles. The devices route can wire a bound destination into the console; the console doesn't import the adapter. Core modules don't import Vue, DOM or GATT code. Standard byte and text primitives are fine in the core.
+
+Keep views **thin, not logicless**. Focus, composition events, text staging, disclosure and accessibility belong in the UI. A decision that should be identical in another view or in a Node test—how bytes are generated, when a draft clears, what a failed write means—belongs below it. As these seams land, add a small import-boundary check to `npm run check` for the new directories: catch relative or aliased imports that bypass the GATT interface or pull app/framework code into the core. Keep core tests runnable in Node without browser or Vue setup. Don't widen the first slice into a rewrite of unrelated views.
+
+Revisit npm workspaces when there is an independently built consumer, a package that needs its own platform/dependency configuration, or a concrete need for separately enforced exports. At that point extract along the proven module boundaries. Package manifests alone don't enforce thin views.

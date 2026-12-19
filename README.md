@@ -1,6 +1,6 @@
 # Gatto Device Manager
 
-A Vue 3 + TypeScript PWA for inspecting BLE peripherals through Web Bluetooth. The [original keyboard app](archive/gatto-keys/) is archived as a runnable reference; the [proposal](PROPOSAL.md) covers subsequent encrypted transport and app I/O.
+A Vue 3 + TypeScript PWA for inspecting BLE peripherals through Web Bluetooth. The [original keyboard app](archive/gatto-keys/) is archived as a runnable reference. The [proposal](PROPOSAL.md) describes the path from raw inspection to device-specific controls, starting with an ESP32-C3 and an investigation of wireless headphones. Optional encryption and later features are in the [backlog](BACKLOG.md).
 
 ## Local feedback
 
@@ -29,6 +29,12 @@ npm run test:browser                # production preview, simulated GATT and off
 Pages have shareable hash URLs: `#/devices`, `#/scan` (scan settings only), `#/device/<encoded-id>`, `#/registry`, `#/registry/<uuid>`, `#/activity`, and `#/settings`. Scan results are transient and are not restored by a URL or reload.
 
 The Vue components live in `src/`. The Bluetooth types, session logic, registry lookup, and demo are framework-independent modules alongside them. The manager does not yet implement QR enrollment, encrypted app transport, or a device-specific message protocol.
+
+## Collect diagnostics from the deployed app
+
+1. Open the GitHub Pages app without `?demo` in the browser you want to test. Confirm **Activity** has a **Download diagnostics** button; if not, reload before starting to pick up the deployed build. Keep the same tab open for the entire run; reloading or closing it loses the history.
+2. Open **Devices → Scan for a device**. Start with no service filter if a device doesn't appear. Use **Additional access** for known vendor/custom service UUIDs you want to inspect; it doesn't filter the chooser. Advance with **Scan**, then select **Open chooser**. Choose device A if it appears, inspect it, and try the relevant operations. Return to **Devices** and repeat for device B. If the chooser doesn't list a device, close it and note what you saw; the Web Bluetooth API doesn't give the app an inventory of unselected devices.
+3. Open **Activity → Download diagnostics** and share the JSON with the expected device models, what appeared in the chooser, and which action failed or hung. Download before trying a reload. The report includes the CI commit, browser context, chooser options, per-device connection attempts, the browser-accessible GATT tree, and operation outcomes. It uses per-tab device aliases instead of exporting raw browser IDs. Review device names, UUIDs and browser error messages before sharing. Characteristic values and advertisement payloads aren't deliberately collected, and nothing is uploaded by the app.
 
 ## CI and deployment
 

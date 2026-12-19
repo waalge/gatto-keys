@@ -26,13 +26,14 @@ test('hash routes are shareable and scanner results remain transient', async ({ 
   await expect(page.getByRole('heading', { name: 'Scan', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Scan settings' })).toBeVisible();
-  await page.getByRole('link', { name: 'Registry', exact: true }).click();
+  const navigation = page.getByRole('navigation', { name: 'Pages' });
+  await navigation.getByRole('link', { name: 'Registry', exact: true }).click();
   await expect(page).toHaveURL(/#\/registry$/);
   await page.goto('?demo#/registry/2a37');
   await expect(page.getByRole('heading', { name: 'Heart Rate Measurement' })).toBeVisible();
   await expect(page.getByText('Heart Rate Value Format:', { exact: false })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open original GATT Specification Supplement entry in a new tab' })).toHaveAttribute('target', '_blank');
-  await page.getByRole('link', { name: 'Registry', exact: true }).click();
+  await navigation.getByRole('link', { name: 'Registry', exact: true }).click();
   await expect(page).toHaveURL(/#\/registry$/);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Heart Rate Measurement' })).toBeVisible();
