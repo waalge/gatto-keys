@@ -15,6 +15,8 @@ export const knownServices = createKnownServices(store);
 export interface CacheEntry { id: string; name?: string; lastConnected?: number }
 
 const devices = shallowRef<Device[]>([]);
+// Retain the chooser result even in browsers without getDevices().
+export const selectedDevice = shallowRef<Device | null>(null);
 const cache = shallowRef<CacheEntry[]>(readCache());
 // Last-linked stamps drive the default device ordering; cache rows persist them.
 export const lastConnected = ref<Record<string, number>>(

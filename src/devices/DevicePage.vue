@@ -13,7 +13,7 @@ import { route } from '../route.ts';
 import { dots, type Runtime } from '../runtime.ts';
 import { run } from '../stores/error.ts';
 import { useSessions, connect, disconnect, gattRun, subscribeOf, inspect, revoke, adjustSubscriptions, nameById } from './sessions.ts';
-import { useDeviceDirectory, nameOf, rename, knownServices } from './directory.ts';
+import { useDeviceDirectory, nameOf, rename, knownServices, selectedDevice } from './directory.ts';
 import { useWatch, watchAdvertisements } from './watch.ts';
 import { selecting, extra } from './scan.ts';
 import { suggestionsForName, suggestionsForServices } from '../custom-registry.mjs';
@@ -57,7 +57,7 @@ const pageDevice = computed<Device | null>(() => {
   if (!id) return null;
   const runtime = runtimes.get(id);
   if (runtime?.session.device) return runtime.session.device;
-  return devices.value.find(item => item.id === id) ?? null;
+  return devices.value.find(item => item.id === id) ?? (selectedDevice.value?.id === id ? selectedDevice.value : null);
 });
 function serviceParts(entry: { service: { uuid: string } }) { return labelParts(entry.service.uuid, 'service'); }
 function serviceHref(entry: { service: { uuid: string } }) { return `#/registry/${encodeURIComponent(serviceParts(entry).uuid)}`; }
@@ -149,6 +149,7 @@ function pageSubscription(delta: number) { if (pageRuntime.value) adjustSubscrip
     <template v-if="pageDevice">
       <section class="device-section" aria-labelledby="info-heading">
       <h2 id="info-heading">Info</h2>
+      <a :href="`#/wizard/${encodeURIComponent(pageDevice.id)}`">Run connection wizard</a>
       <p class="muted">{{ pageDevice.id }}</p>
       <div class="edit-field">
         <span class="field-label">Pretty name</span>

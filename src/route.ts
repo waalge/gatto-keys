@@ -9,10 +9,11 @@ function parameter(prefix: string) {
   try { return decodeURIComponent(match[1]!); } catch { return null; }
 }
 export const route = computed(() => parameter('device'));
+export const wizardRoute = computed(() => parameter('wizard'));
 export const registryRoute = computed(() => parameter('registry'));
 export const faqTopic = computed(() => parameter('faq'));
 export const page = computed<'device' | 'registry' | 'activity' | 'settings' | 'faq' | 'unknown'>(() => {
-  if (route.value || hash.value === '' || hash.value === '#' || hash.value === '#/' || hash.value === '#/devices' || hash.value === '#/scan') return 'device';
+  if (route.value || wizardRoute.value || hash.value === '' || hash.value === '#' || hash.value === '#/' || hash.value === '#/devices' || hash.value === '#/scan') return 'device';
   if (registryRoute.value || hash.value === '#/registry') return 'registry';
   if (hash.value === '#/activity') return 'activity';
   if (hash.value === '#/settings') return 'settings';

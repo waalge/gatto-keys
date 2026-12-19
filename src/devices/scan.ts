@@ -6,8 +6,8 @@ import { adapter, demo, demoAdapter } from '../adapter.ts';
 import { store } from '../stores/persistence.ts';
 import { run } from '../stores/error.ts';
 import { beginActivity, deviceDetails, errorDetails, log } from '../stores/activity.ts';
-import { connect, useSessions } from './sessions.ts';
-import { nameOf, listDevices } from './directory.ts';
+import { runtimeFor } from './sessions.ts';
+import { nameOf, listDevices, upsertCache, selectedDevice } from './directory.ts';
 
 const scanStored = store.getJson<Partial<{ filter: string; extra: string; standard: boolean }>>(`${key}.scan`);
 export const filter = ref(scanStored?.filter ?? '');
@@ -97,8 +97,10 @@ export function scan() {
         finish('failed', errorDetails(cause));
         throw cause;
       }
-      await connect(selected, 'chooser');
-      location.hash = `#/device/${encodeURIComponent(selected.id)}`;
+      selectedDevice.value = selected;
+      upsertCache(selected);
+      runtimeFor(selected);
+      location.hash = `#/wizard/${encodeURIComponent(selected.id)}`;
     } finally {
       selecting.value = false;
       try { await listDevices(); }
@@ -118,9 +120,11 @@ export function pickById(id: string) {
     try {
       demoAdapter?.grant(target, opts);
       log(`Demo scan selected ${nameOf(target)}.`, deviceDetails(target));
-      await connect(target, 'demo scan');
+      selectedDevice.value = target;
+      upsertCache(target);
+      runtimeFor(target);
       hits.value = [];
-      location.hash = `#/device/${encodeURIComponent(target.id)}`;
+      location.hash = `#/wizard/${encodeURIComponent(target.id)}`;
     } finally {
       selecting.value = false;
       try { await listDevices(); }

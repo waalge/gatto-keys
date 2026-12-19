@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { completeWizard } from './wizard-helper';
 
 async function downloadReport(page: Page) {
   await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Activity' }).click();
@@ -75,6 +76,7 @@ test('download diagnostics for two devices and separate chooser, GATT and payloa
   }
   for (const letter of ['A', 'B']) {
     await choose();
+    await completeWizard(page);
     await expect(page.getByRole('heading', { name: `Fixture ${letter}` })).toBeVisible();
     await page.getByRole('button', { name: 'Battery', exact: true }).click();
     await page.getByRole('button', { name: /Battery Level/ }).click();

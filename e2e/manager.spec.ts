@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { completeWizard } from './wizard-helper';
 
 async function choosePiano(page: Page) {
   await page.getByRole('button', { name: 'Scan for a device' }).click();
   await page.getByRole('button', { name: 'Scan', exact: true }).click();
   await page.getByRole('link', { name: /Gatto demo piano/ }).click();
+  await completeWizard(page);
   await expect(page.getByRole('heading', { name: 'Gatto demo piano' })).toBeVisible();
 }
 

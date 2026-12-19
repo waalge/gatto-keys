@@ -6,7 +6,7 @@ import { route } from '../route.ts';
 import { run } from '../stores/error.ts';
 import { beginActivity, deviceDetails, errorDetails, log, type DiagnosticDetails } from '../stores/activity.ts';
 import { toast } from '../stores/toast.ts';
-import { nameOf, upsertCache, rememberChoice, clearSaved, listDevices, noteConnected, useDeviceDirectory } from './directory.ts';
+import { nameOf, upsertCache, rememberChoice, clearSaved, listDevices, noteConnected, useDeviceDirectory, selectedDevice } from './directory.ts';
 import { watched, stopWatch } from './watch.ts';
 import { treeHasUuid } from './tree.ts';
 
@@ -130,6 +130,7 @@ export function revoke(target: Device) {
     try {
       runtimes.get(target.id)?.session.disconnect();
       await target.forget?.();
+      if (selectedDevice.value?.id === target.id) selectedDevice.value = null;
       if (useDeviceDirectory().saved.value === target.id) clearSaved();
       log(`Revoked ${nameOf(target)}.`);
       toast(`Forgot ${nameOf(target)}.`);

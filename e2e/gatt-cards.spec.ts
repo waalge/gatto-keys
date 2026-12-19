@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { completeWizard } from './wizard-helper';
 
 test('service cards expand independently and property I/O stays in its widget', async ({ page }) => {
   await page.goto('?demo#/scan');
   await page.getByRole('button', { name: 'Scan', exact: true }).click();
   await page.getByRole('link', { name: /Gatto demo piano/ }).click();
+  await completeWizard(page);
   await page.getByRole('button', { name: 'Discover services' }).click();
   for (const heading of ['Info', 'Actions', 'Services']) await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   const cards = page.locator('.service-card');
