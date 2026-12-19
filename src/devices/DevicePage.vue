@@ -13,15 +13,25 @@ import { route } from '../route.ts';
 import { dots, type Runtime } from '../runtime.ts';
 import { run } from '../stores/error.ts';
 import { useSessions, connect, disconnect, gattRun, subscribeOf, inspect, revoke, adjustSubscriptions, nameById } from './sessions.ts';
-import { useDeviceDirectory, nameOf, rename } from './directory.ts';
+import { useDeviceDirectory, nameOf, rename, knownServices } from './directory.ts';
 import { useWatch, watchAdvertisements } from './watch.ts';
-import { selecting } from './scan.ts';
+import { selecting, extra } from './scan.ts';
+import { suggestionsForName, suggestionsForServices } from '../custom-registry.mjs';
 
 const { runtimes, managing } = useSessions();
 const { devices, names } = useDeviceDirectory();
 const editing = ref(false);
 const draft = ref('');
 const editInput = ref<HTMLInputElement | null>(null);
+const serviceDraft = ref('');
+const serviceError = ref('');
+const rememberedServices = computed(() => route.value ? knownServices.list(route.value) : []);
+function rememberService(value: string) {
+  if (!route.value) return;
+  try { knownServices.add(route.value, value); serviceDraft.value = ''; serviceError.value = ''; }
+  catch (cause) { serviceError.value = cause instanceof Error ? cause.message : String(cause); }
+}
+watch(route, () => { serviceDraft.value = ''; serviceError.value = ''; });
 const openServices = ref(new Set<number>());
 function toggleService(index: number) {
   const next = new Set(openServices.value);
@@ -52,6 +62,27 @@ const pageDevice = computed<Device | null>(() => {
 function serviceParts(entry: { service: { uuid: string } }) { return labelParts(entry.service.uuid, 'service'); }
 function serviceHref(entry: { service: { uuid: string } }) { return `#/registry/${encodeURIComponent(serviceParts(entry).uuid)}`; }
 const name = computed(() => pageDevice.value ? nameOf(pageDevice.value) : nameById(route.value!));
+// Use only the browser-reported name and services discovered in this session,
+// not the editable pretty name or manually remembered associations.
+const suggestions = computed(() => {
+  const discovered = pageRuntime.value?.tree.map(entry => entry.service.uuid) ?? [];
+  const byName = suggestionsForName(pageDevice.value?.name ?? '');
+  const byService = suggestionsForServices(discovered);
+  const matches = new Map<string, { suggestion: (typeof byName)[number]; nameMatch: boolean; serviceUuids: string[] }>();
+  for (const suggestion of byName) matches.set(suggestion.id, { suggestion, nameMatch: true, serviceUuids: [] });
+  for (const suggestion of byService) {
+    const match = matches.get(suggestion.id) ?? { suggestion, nameMatch: false, serviceUuids: [] };
+    const serviceIds = new Set(suggestion.services.map((uuid: string) => uuid.toLowerCase()));
+    match.serviceUuids = [...new Set(discovered.filter(uuid => serviceIds.has(uuid.toLowerCase())).map(uuid => uuid.toLowerCase()))];
+    matches.set(suggestion.id, match);
+  }
+  return [...matches.values()];
+});
+function requestKnownAccess() {
+  if (!rememberedServices.value.length) return;
+  extra.value = [extra.value.trim(), ...rememberedServices.value].filter(Boolean).join(', ');
+  location.hash = '#/scan';
+}
 const locked = computed(() => selecting.value || managing.value);
 const pageGattRun = computed(() => pageRuntime.value ? gattRun(pageRuntime.value) : undefined);
 const pageSubscribe = computed(() => pageRuntime.value ? subscribeOf(pageRuntime.value) : undefined);
@@ -80,6 +111,41 @@ function pageSubscription(delta: number) { if (pageRuntime.value) adjustSubscrip
         </div>
       </template>
     </PageHead>
+    <section v-if="route" class="device-section" aria-labelledby="known-services-heading">
+      <h2 id="known-services-heading">Known service UUIDs</h2>
+      <p class="muted">Local associations for this device, not browser grants or proof that a service is present. Reuse them in scan settings to request optional access.</p>
+      <form @submit.prevent="rememberService(serviceDraft)">
+        <label>Service UUID <input v-model="serviceDraft" placeholder="e.g. 180f or a custom UUID" spellcheck="false"></label>
+        <button type="submit">Add service</button>
+      </form>
+      <p v-if="serviceError" role="alert">{{ serviceError }}</p>
+      <ul v-if="rememberedServices.length">
+        <li v-for="service in rememberedServices" :key="service">
+          <code>{{ service }}</code> <button type="button" :aria-label="`Remove ${service}`" @click="knownServices.remove(route!, service)">Remove</button>
+        </li>
+      </ul>
+      <p v-else class="muted">No known service UUIDs.</p>
+      <button v-if="rememberedServices.length" type="button" @click="knownServices.clear(route!)">Clear known services</button>
+      <button v-if="rememberedServices.length" type="button" @click="requestKnownAccess">Request access to known services</button>
+      <p v-if="rememberedServices.length" class="muted">Review the optional access request in scan settings, then choose a device in the browser. This does not guarantee access to these services.</p>
+      <p v-if="!suggestions.length" class="muted">No registry match identified. Unrequested or browser-restricted services may not be visible.</p>
+      <div v-if="suggestions.length" aria-labelledby="suggestions-heading">
+        <h3 id="suggestions-heading">Possible registry matches</h3>
+        <p class="muted">Name matches and discovered service UUID matches are suggestions, not proof of device identity, compatibility, or availability of other services. Add only the services you want to remember.</p>
+        <section v-for="match in suggestions" :key="match.suggestion.id">
+          <h4>{{ match.suggestion.name }}</h4>
+          <p v-if="match.nameMatch">Evidence: browser-reported name matches a registry alias.</p>
+          <p v-if="match.serviceUuids.length">Evidence: discovered service UUID<span v-if="match.serviceUuids.length !== 1">s</span>: <code v-for="uuid in match.serviceUuids" :key="uuid">{{ uuid }} </code></p>
+          <p>Source: <a :href="match.suggestion.sourceUrl" target="_blank" rel="noopener noreferrer">{{ match.suggestion.source }}</a></p>
+          <ul>
+            <li v-for="service in match.suggestion.services" :key="service">
+              <code>{{ service }}</code>
+              <button type="button" :disabled="rememberedServices.includes(service)" @click="rememberService(service)">Add to known services</button>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </section>
     <template v-if="pageDevice">
       <section class="device-section" aria-labelledby="info-heading">
       <h2 id="info-heading">Info</h2>
@@ -119,6 +185,7 @@ function pageSubscription(delta: number) { if (pageRuntime.value) adjustSubscrip
       </section>
       <section class="device-section" aria-labelledby="services-heading">
       <h2 id="services-heading">Services</h2>
+      <p class="muted">Only services made accessible by the browser are shown; this may not be the complete device service list.</p>
       <p v-if="!pageRuntime || pageRuntime.gattStatus" aria-live="polite">{{ pageRuntime ? pageRuntime.gattStatus : 'Connect to inspect.' }}</p>
       <template v-if="pageRuntime && pageGattRun && pageSubscribe">
         <section v-for="(entry, i) in pageRuntime.tree" :key="`${route}:${i}`" class="service-card">
@@ -132,6 +199,7 @@ function pageSubscription(delta: number) { if (pageRuntime.value) adjustSubscrip
             </InlineHelp>
           </div>
           <div v-show="openServices.has(i)" class="service-content">
+          <button type="button" :disabled="rememberedServices.includes(entry.service.uuid)" @click="rememberService(entry.service.uuid)">Remember service UUID</button>
           <p v-if="entry.error">{{ entry.error }}</p>
           <GattValue v-for="(item, j) in entry.characteristics" :key="j" :target="item.characteristic" :characteristic="item.characteristic"
             :service-uuid="entry.service.uuid" :characteristic-uuid="item.characteristic.uuid"

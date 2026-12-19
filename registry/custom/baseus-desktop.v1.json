@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "id": "baseus-desktop-ble",
+  "name": "Baseus shared BLE control service",
+  "source": {
+    "name": "baseus-desktop",
+    "revision": "afa90bd436273d9e75af175b10a7871f35b1fb62",
+    "url": "https://github.com/elaxptr/baseus-desktop/blob/afa90bd436273d9e75af175b10a7871f35b1fb62/crates/baseus-protocol/src/types.rs",
+    "note": "Third-party source, not a Bluetooth SIG assignment. The service and characteristics are shared across models; UUID or name matches do not prove identity, availability or protocol compatibility. Firmware scope is not specified."
+  },
+  "entries": [
+    {
+      "kind": "service",
+      "uuid": "53527aa4-29f7-ae11-4e74-997334782568",
+      "name": "Baseus shared BLE control service"
+    },
+    {
+      "kind": "characteristic",
+      "uuid": "ee684b1a-1e9b-ed3e-ee55-f894667e92ac",
+      "serviceUuid": "53527aa4-29f7-ae11-4e74-997334782568",
+      "name": "Baseus BLE write characteristic"
+    },
+    {
+      "kind": "characteristic",
+      "uuid": "654b749c-e37f-ae1f-ebab-40ca133e3690",
+      "serviceUuid": "53527aa4-29f7-ae11-4e74-997334782568",
+      "name": "Baseus BLE notify characteristic"
+    }
+  ],
+  "firmware": {
+    "scope": "unspecified",
+    "source": "https://github.com/elaxptr/baseus-desktop/blob/afa90bd436273d9e75af175b10a7871f35b1fb62/crates/baseus-protocol/src/types.rs"
+  },
+  "models": [
+    {
+      "id": "baseus-bp1-pro-anc",
+      "name": "Baseus Bass BP1 Pro ANC",
+      "nameAliases": [
+        "bass bp1 pro",
+        "bass bp1 pro anc",
+        "baseus bass bp1 pro",
+        "baseus bass bp1 pro anc"
+      ],
+      "serviceUuids": [
+        "53527aa4-29f7-ae11-4e74-997334782568"
+      ]
+    },
+    {
+      "id": "baseus-bp1-ultra",
+      "name": "Baseus Bass BP1 Ultra",
+      "nameAliases": [],
+      "serviceUuids": [
+        "53527aa4-29f7-ae11-4e74-997334782568"
+      ]
+    },
+    {
+      "id": "baseus-bc1",
+      "name": "Baseus Bass BC1",
+      "nameAliases": [
+        "bass bc1",
+        "baseus bass bc1"
+      ],
+      "serviceUuids": [
+        "53527aa4-29f7-ae11-4e74-997334782568"
+      ]
+    },
+    {
+      "id": "baseus-mc1",
+      "name": "Baseus Bowie MC1",
+      "nameAliases": [
+        "bowie mc1",
+        "baseus bowie mc1"
+      ],
+      "serviceUuids": [
+        "53527aa4-29f7-ae11-4e74-997334782568"
+      ]
+    }
+  ]
+}

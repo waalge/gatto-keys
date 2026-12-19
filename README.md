@@ -21,10 +21,12 @@ npm run test:browser                # production preview, simulated GATT and off
 
 ## Inspecting devices
 
-- **Choose:** filter by an advertised service UUID, browse all browser-visible devices, or request access to additional services without filtering. The app shows the exact request. The browser retains control of the chooser and grants.
+- **Choose:** filter by an advertised service UUID, browse all browser-visible devices, or request access to additional services without filtering. The app shows the exact request. The browser retains control of the chooser and grants. On a device page you can remember service UUIDs locally, including discovered services, and reuse them as additional access in scan settings. These associations are not grants or proof that a device exposes a service; forgetting a browser grant does not delete them, but you can remove them on the device page.
 - **Connect:** see the browser ID, permitted devices, and connection state. Reconnect manually or opt in to one attempt on page open. Clearing the local choice is separate from revoking a grant. There is no background reconnect.
 - **Inspect:** see primary services, characteristic properties, descriptors, raw reads/writes, and updates. Advertisement watching is separate and only shown as available when the selected device exposes the Web Bluetooth API for it. The app cannot enumerate nearby radios, Bluetooth Classic devices, or arbitrary GATT services the browser has not granted. It does not display BLE packet captures, operating-system bonds, or a complete GATT database.
 - **Look up:** services, member service UUIDs, characteristics, descriptors, and declarations come from [pinned Bluetooth SIG YAML files](registry/README.md), not a hand-maintained name table. Unassigned or custom UUIDs are shown as-is. Names describe assignments, not what a particular device advertises or exposes. Registry entries show available characteristic value definitions from the pinned GATT Specification Supplement and link to specifications; not every entry has a definition.
+
+A [versioned custom registry](registry/custom/README.md) includes third-party Baseus evidence. Matching device names and discovered service UUIDs are only hints, not proof of identity or compatibility: explicitly add suggested UUIDs to known services, then review a separate browser access request. No access or writes are automatic.
 
 Pages have shareable hash URLs: `#/devices`, `#/scan` (scan settings only), `#/device/<encoded-id>`, `#/registry`, `#/registry/<uuid>`, `#/activity`, and `#/settings`. Scan results are transient and are not restored by a URL or reload.
 

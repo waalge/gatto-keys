@@ -6,6 +6,11 @@ import { key, type Device } from '../bluetooth.ts';
 import { adapter } from '../adapter.ts';
 import { store } from '../stores/persistence.ts';
 import { beginActivity, errorDetails } from '../stores/activity.ts';
+import { createKnownServices } from './known-services.ts';
+
+// Separate from grants, discovery, and the capped device cache. Forgetting a
+// browser grant does not erase these local associations; callers can clear them.
+export const knownServices = createKnownServices(store);
 
 export interface CacheEntry { id: string; name?: string; lastConnected?: number }
 
